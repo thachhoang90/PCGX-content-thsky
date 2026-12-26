@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-web/
+dist-electron/
+release/
+.wrangler/
+.dev.vars
+*.log
+scratch/
+.DS_Store

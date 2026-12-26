@@ -1,0 +1,28 @@
+name = "quet-dao-van"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+CACHE_DAYS = "30"
+PRICE_GOOGLE = "0.001"
+PRICE_BING = "0.002"
+MAX_BATCH = "10"
+# Mô hình chữ qua KingOfAPI (tùy chọn). Mã model xem ở mục Quản trị > Khóa API > Danh sách model.
+MODEL_CONFIRM = ""
+MODEL_OCR = ""
+PRICE_LLM_IN = "0.06"
+PRICE_LLM_OUT = "0.3"
+
+# Tạo cơ sở dữ liệu bằng lệnh: npx wrangler d1 create qdv
+# rồi dán database_id trả về vào dòng dưới.
+[[d1_databases]]
+binding = "DB"
+database_name = "qdv"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Khóa bí mật KHÔNG để ở đây. Nhập bằng lệnh:
+#   npx wrangler secret put SESSION_SECRET
+#   npx wrangler secret put SERPER_KEY
+#   npx wrangler secret put DATAFORSEO_LOGIN
+#   npx wrangler secret put DATAFORSEO_PASSWORD
+#   npx wrangler secret put KINGOFAPI_KEY

@@ -1,0 +1,59 @@
+{
+  "name": "@qdv/app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quét đạo văn: giao diện dùng chung cho bản Windows và bản web",
+  "author": "Hoàng Ngọc Thạch",
+  "main": "dist-electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:web": "vite build --mode web --outDir dist-web",
+    "build:renderer": "vite build --mode desktop --outDir dist",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build": "npm run build:renderer && npm run build:electron",
+    "start": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win nsis --publish never",
+    "dist:dir": "npm run build && electron-builder --dir --publish never"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6"
+  },
+  "build": {
+    "appId": "vn.thsky.quetdaovan",
+    "productName": "Quet Dao Van",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "QuetDaoVan-Setup-${version}.exe",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "Quét đạo văn",
+      "uninstallDisplayName": "Quét đạo văn"
+    }
+  }
+}

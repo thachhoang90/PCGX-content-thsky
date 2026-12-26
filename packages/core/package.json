@@ -1,0 +1,9 @@
+{
+  "name": "@qdv/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "description": "Lõi xử lý tiếng Việt và thuật toán quét đạo văn, dùng chung cho bản Windows, bản web"
+}

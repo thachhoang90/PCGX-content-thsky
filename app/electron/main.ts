@@ -1,0 +1,141 @@
+/**
+ * Tiến trình chính của bản Windows.
+ * Giao diện chạy trong cửa sổ cách ly (contextIsolation, sandbox), phục vụ qua giao thức app:// riêng.
+ * Việc tải trang nguồn làm ở đây vì tiến trình chính không bị chặn CORS.
+ */
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const DIST = path.join(__dirname, '..', 'dist');
+const MAX_BYTES = 8 * 1024 * 1024;
+const TIMEOUT_MS = 20_000;
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
+
+function blockedHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
+    const [a, b] = h.split('.').map(Number);
+    if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224) return true;
+  }
+  return h.includes(':');
+}
+
+async function fetchUrl(_e: unknown, url: string) {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return { ok: false, status: 0, contentType: '', finalUrl: url, error: 'bad_url' };
+  }
+  if (!['http:', 'https:'].includes(u.protocol) || blockedHost(u.hostname)) return { ok: false, status: 0, contentType: '', finalUrl: url, error: 'blocked' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await net.fetch(u.toString(), {
+      signal: ctrl.signal,
+      headers: {
+        Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.5',
+        'Accept-Language': 'vi,en;q=0.5',
+      },
+    });
+    const finalUrl = res.url || u.toString();
+    try {
+      if (blockedHost(new URL(finalUrl).hostname)) return { ok: false, status: 0, contentType: '', finalUrl, error: 'blocked' };
+    } catch {
+      /* bỏ qua */
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !res.body) return { ok: false, status: res.status, contentType, finalUrl };
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BYTES) {
+        await reader.cancel();
+        return { ok: false, status: 413, contentType, finalUrl, error: 'too_large' };
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) {
+      bytes.set(c, off);
+      off += c.byteLength;
+    }
+    return { ok: true, status: res.status, contentType, finalUrl, bytes };
+  } catch (err) {
+    return { ok: false, status: 0, contentType: '', finalUrl: url, error: String((err as Error)?.message || err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Quét đạo văn',
+    autoHideMenuBar: true,
+    backgroundColor: '#f4f6f9',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+  // Không cho cửa sổ tự điều hướng đi nơi khác; liên kết ngoài mở bằng trình duyệt mặc định
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('app://') && !url.startsWith(process.env.QDV_DEV_URL || '\u0000')) e.preventDefault();
+  });
+  if (process.env.QDV_DEV_URL) win.loadURL(process.env.QDV_DEV_URL);
+  else win.loadURL('app://local/index.html');
+  return win;
+}
+
+app.whenReady().then(() => {
+  protocol.handle('app', async (req) => {
+    const { pathname } = new URL(req.url);
+    const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
+    const file = path.normalize(path.join(DIST, rel));
+    if (!file.startsWith(DIST)) return new Response('Không tìm thấy', { status: 404 });
+    return net.fetch(pathToFileURL(file).toString());
+  });
+  ipcMain.handle('qdv:fetch-url', fetchUrl);
+  ipcMain.on('qdv:open-external', (_e, url: string) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+  });
+  ipcMain.handle('qdv:save-file', async (e, name: string, data: Uint8Array) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const r = await dialog.showSaveDialog(win!, { defaultPath: path.join(app.getPath('documents'), path.basename(String(name))) });
+    if (r.canceled || !r.filePath) return null;
+    await writeFile(r.filePath, Buffer.from(data));
+    shell.showItemInFolder(r.filePath);
+    return r.filePath;
+  });
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+

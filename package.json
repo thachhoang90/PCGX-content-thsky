@@ -1,0 +1,24 @@
+{
+  "name": "quet-dao-van",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Ứng dụng quét đạo văn tiếng Việt: bản Windows (Electron) và bản web",
+  "workspaces": [
+    "packages/*",
+    "app",
+    "worker"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core && tsc -p app && tsc -p worker",
+    "dev:web": "npm -w app run dev",
+    "build:web": "npm -w app run build:web",
+    "build:win": "npm -w app run dist:win",
+    "worker:dev": "npm -w worker run dev"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

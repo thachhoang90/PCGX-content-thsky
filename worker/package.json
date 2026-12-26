@@ -1,0 +1,18 @@
+{
+  "name": "@qdv/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Máy chủ nhỏ trên Cloudflare Workers: đăng nhập, hạn mức, proxy tìm kiếm, bộ nhớ đệm",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute qdv --local --file=schema.sql",
+    "db:init:remote": "wrangler d1 execute qdv --remote --file=schema.sql",
+    "create-admin": "node scripts/create-admin.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "wrangler": "^4.177.0"
+  }
+}

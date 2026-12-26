@@ -1,0 +1,46 @@
+# Tự tạo bản phát hành trên Releases khi số phiên bản trong app/package.json đổi.
+# Bộ cài .exe chưa ký số: Windows SmartScreen sẽ cảnh báo lần đầu (bấm "More info" > "Run anyway").
+name: Phát hành bản Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./app/package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+  build:
+    needs: check
+    if: needs.check.outputs.exists == 'false'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Build bộ cài
+        env:
+          VITE_API_URL: ${{ vars.QDV_API_URL }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm -w app run dist:win
+      - name: Tạo bản phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          V="${{ needs.check.outputs.version }}"
+          gh release create "v$V" app/release/QuetDaoVan-Setup-$V.exe --repo "$GITHUB_REPOSITORY" --title "Quét đạo văn $V" --notes "Bộ cài Windows phiên bản $V (chưa ký số)."

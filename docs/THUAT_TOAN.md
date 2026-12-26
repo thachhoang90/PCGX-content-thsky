@@ -1,0 +1,86 @@
+# Thuật toán quét và xử lý tiếng Việt
+
+Mã: `packages/core/src`. Kiểm thử: `packages/core/test/core.test.ts` (chạy `npm test`).
+
+## Chuẩn hóa tiếng Việt (`normalize.ts`)
+
+- Văn bản hiển thị: chuyển về Unicode dựng sẵn (NFC), bỏ ký tự vô hình (zero-width, soft hyphen), gộp khoảng trắng lạ.
+- Khóa so khớp của mỗi âm tiết: chữ thường, tách dấu thanh khỏi chữ rồi ghi dấu thanh thành số ở cuối. Nhờ vậy các cặp sau được coi là một: `hoà`/`hòa`, `thuỷ`/`thủy`, `khoẻ`/`khỏe`, Unicode dựng sẵn/tổ hợp, chữ hoa/thường, `kỹ`/`kĩ`, `lý`/`lí`, `quý`/`quí`. Không gộp nhầm `thùy`/`thùi`.
+- Nhận biết văn bản gõ bảng mã cũ TCVN3 hoặc VNI bị đọc như Unicode và cảnh báo. Chưa tự chuyển mã.
+
+## Tách câu (`segment.ts`)
+
+- Đơn vị so khớp là âm tiết (tiếng Việt viết cách giữa các âm tiết), không cần tách từ ghép.
+- Cắt câu ở dấu chấm, chấm hỏi, chấm than, ba chấm, xuống dòng; không cắt sau viết tắt (`PGS.`, `TS.`, `BS.`, `ThS.`, `TP.`...), chữ cái tên đệm (`Trần V. Bình`), số thập phân.
+- Đánh dấu phần trong ngoặc kép và mục tài liệu tham khảo để không đem đi tìm và có thể không tính vào tỷ lệ.
+
+## Chọn câu và tạo truy vấn (`query.ts`)
+
+1. Trọng số âm tiết: hư từ, từ phổ thông (danh sách tự soạn trong `stopwords.ts`) 0,15; số 1,6; tên riêng viết hoa 1,4; còn lại 1.
+2. Câu dưới 8 âm tiết, câu trong ngoặc kép, câu thuộc tài liệu tham khảo không được chọn. Câu mở đầu bằng cụm khuôn mẫu ("Theo đó", "Như vậy", "Kính gửi"...) bị trừ điểm và bỏ phần khuôn mẫu khỏi truy vấn.
+3. Cửa sổ truy vấn 10 âm tiết (8 đến 12) có tổng trọng số cao nhất, tránh bắt đầu, kết thúc bằng hư từ, hơi tránh 3 âm tiết đầu câu (phần hay bị viết lại). Câu dài có thêm cửa sổ thứ hai không chồng lên cửa sổ đầu.
+4. Truy vấn giữ nguyên chữ có dấu, đặt trong ngoặc kép để tìm chính xác cụm từ.
+5. Chia văn bản thành khối (Nhanh 300, Chuẩn 150, Kỹ 60 âm tiết), đóng khối sớm ở cuối đoạn văn khi khối đã đủ nửa cỡ vì nguồn chép thường đổi theo đoạn.
+
+## Điều phối quét (`scan.ts`)
+
+1. Lượt 1: mỗi khối một truy vấn điểm cao nhất, gửi Google theo lô 8 truy vấn.
+2. Với mỗi kết quả: bỏ tên miền loại trừ; chỉ tải trang có đoạn trích khớp ít nhất một cụm 5 âm tiết với tài liệu, hoặc xuất hiện lặp lại, hoặc đứng 2 vị trí đầu (tối đa 4 trang mỗi truy vấn, trần trang theo chế độ).
+3. Trang tải về được so với cả tài liệu. Câu đã được trang đó phủ trên 60% bị bỏ khỏi hàng đợi, nên bài chép nguyên một nguồn chỉ tốn 1 đến 2 lượt.
+4. Lượt 2: khối đã có nguồn nhưng chưa phủ 80% thì tìm thêm (Chuẩn 1, Kỹ 2 truy vấn mỗi khối), ưu tiên cửa sổ thứ hai của câu đã tìm mà không ra kết quả.
+5. Khối Google không ra kết quả nào thì gửi cùng truy vấn sang Bing.
+6. Chế độ Kỹ thêm truy vấn từ khóa không ngoặc kép cho khối vẫn chưa thấy nguồn.
+7. Trang không tải được: so với đoạn trích của kết quả tìm kiếm, gắn mức tin cậy thấp.
+8. Hết hạn mức giữa chừng: dừng tìm, vẫn trả báo cáo phần đã quét, ghi rõ trên màn kết quả.
+
+## So khớp (`match.ts`)
+
+- Lập chỉ mục mọi cụm 5 âm tiết của trang nguồn, tìm các đoạn khớp nguyên văn dài nhất.
+- Nối hai đoạn khớp liền nhau nếu khoảng hở mỗi bên không quá 3 âm tiết, hoặc khoảng hở dài đến 12 âm tiết nhưng chỉ do thay từ (hai bên dài bằng nhau, khác nhau không quá 3 âm tiết).
+- Bỏ đoạn trùng ngắn hơn 8 âm tiết (chỉnh được trên giao diện).
+- Một âm tiết khớp nhiều nguồn thì gán cho nguồn có đoạn khớp dài nhất. Tỷ lệ trùng = số âm tiết được gán nguồn chia tổng số âm tiết (trừ phần loại trừ).
+- Winnowing (chọn dấu vân tay) đã có sẵn cho kho tài liệu nội bộ ở giai đoạn 6.
+
+## Bắt đoạn viết lại (`paraphrase.ts`, giai đoạn 3)
+
+- Sau khi tìm xong, mọi câu của tài liệu chưa được phủ quá 50% bởi so khớp nguyên văn được so với từng câu trong các trang nguồn đã tải.
+- Độ giống: cosine của vectơ gồm âm tiết mang nội dung và cặp âm tiết liền nhau. Chạy hoàn toàn trên máy, không tốn tiền.
+- Từ 0,55 trở lên: đánh dấu diễn đạt lại (gạch sóng trên màn kết quả, tính riêng vào tỷ lệ "diễn đạt lại"). Từ 0,40 đến 0,55: vùng xám, chỉ tính khi mô hình chữ qua KingOfAPI xác nhận cùng ý. Không bật KingOfAPI thì vùng xám không được tính.
+- Ngưỡng hiệu chỉnh trên bộ mẫu nhỏ: 8 câu viết lại cho độ giống 0,47 đến 0,81; 6 câu cùng chủ đề nhưng khác ý tối đa 0,37. [CẦN KIỂM CHỨNG trên bộ mẫu lớn]
+- Khác kế hoạch v2: kế hoạch dự định dùng embedding đa ngôn ngữ chạy trên máy (mô hình vài trăm MB). Bản này dùng độ giống từ vựng vì môi trường phát triển không tải được mô hình để thử. Độ giống từ vựng không bắt được câu viết lại bằng từ ngữ khác hẳn; hàm chấm điểm đã tách riêng để cắm embedding sau.
+- Câu chỉ được so với trang đã tải. Đoạn viết lại từ trang không xuất hiện trong kết quả tìm kiếm của bất kỳ câu nào sẽ không được phát hiện.
+
+## Mô hình chữ qua KingOfAPI
+
+- Máy chủ tự dựng câu lệnh; ứng dụng chỉ gửi cặp câu hoặc ảnh trang, nên tài khoản người dùng không dùng máy chủ để gọi mô hình tùy ý.
+- Xác nhận vùng xám: tối đa 10 cặp mỗi lần, trả về đúng hoặc sai.
+- Đọc PDF chụp: trang không có lớp chữ được vẽ thành ảnh JPEG trên máy rồi gửi mô hình chép lại. Ứng dụng nhắc người dùng xem lại vì mô hình có thể đọc sai hoặc tự thêm chữ.
+- Ô "Tài liệu nội bộ" trên màn quét chặn mọi việc gửi nội dung qua mô hình chữ.
+- Mã model của KingOfAPI lấy bằng GET /v1/models (mục Quản trị > Khóa API > Xem danh sách mã model) rồi ghi vào MODEL_CONFIRM, MODEL_OCR trong worker/wrangler.toml.
+- Chưa làm: chọn cụm truy vấn bằng mô hình (kế hoạch muốn so với cách chấm điểm, cần bộ mẫu thật và khóa); tìm web qua công cụ của Claude trên KingOfAPI.
+
+## Kho nội bộ và so nhiều tệp (`local.ts`, giai đoạn 6)
+
+- Kho tài liệu nội bộ lưu trên từng máy (IndexedDB). Mỗi tài liệu được lưu dấu vân tay winnowing (cụm 5 âm tiết, cửa sổ 4). Khi quét, chỉ tài liệu có từ 2 dấu vân tay chung trở lên mới được so chi tiết.
+- Nguồn từ kho được gộp vào báo cáo cùng nguồn web, ghi là "Kho tài liệu nội bộ".
+- So nhiều tệp: so từng cặp, báo phần của tệp A trùng tệp B và ngược lại.
+- Chưa làm: tự cập nhật ứng dụng (kho GitHub riêng tư cần token để tải bản mới, không nên nhúng vào bộ cài), ký số bộ cài.
+
+## Đã kiểm thử
+
+Bộ mẫu trong `packages/core/src/demo.ts`: 5 trang giả lập (văn bản tự soạn về sức khỏe trẻ em), các tài liệu thử: chép nguyên văn, trộn nhiều nguồn có sửa từ, Unicode tổ hợp, trích dẫn và tài liệu tham khảo, nguồn chỉ có trên Bing, trang chặn tải, văn bản tự viết. 29 bài kiểm thử đạt, gồm: chép nguyên văn ra trên 95% với tối đa 2 lượt tìm; văn bản tự viết ra 0%; danh sách loại trừ; dừng khi hết hạn mức; tính lại khi bỏ qua nguồn.
+
+## Chưa kiểm chứng (cần chạy với khóa thật)
+
+- Độ chính xác trên Google và Bing thật: cần bộ mẫu từ bài báo, luận văn thật và khóa Serper. Đây là điểm duyệt của giai đoạn 1.
+- Cách Google xử lý cụm tiếng Việt đặt dấu kiểu cũ (`hoà`) trong truy vấn chính xác.
+- Bóc chữ HTML trên các trang tin Việt Nam thật (đã thử trên HTML mẫu, chưa thử trang thật vì môi trường phát triển không truy cập được web).
+- Mã vùng và ngôn ngữ của DataForSEO cho Bing Việt Nam.
+- Thời gian băm mật khẩu trên Worker gói miễn phí (giới hạn 10 ms CPU mỗi lần gọi).
+
+## Giới hạn
+
+- Bài viết lại hoàn toàn khó tìm qua công cụ tìm kiếm; phần bắt đoạn viết lại bằng so nghĩa thuộc giai đoạn 3.
+- Lấy mẫu có thể sót đoạn chép ngắn nằm giữa hai câu được chọn. Ví dụ trong bộ mẫu: đoạn bị sửa ở đầu cả hai câu bị sót ở chế độ Chuẩn, chỉ tìm ra ở chế độ Kỹ.
+- Danh sách từ phổ thông là tự soạn, chưa phải bảng tần suất đo trên kho văn bản lớn.
+- Ai đó cố nhập sai mật khẩu 5 lần sẽ khóa tạm tài khoản 15 phút, kể cả tài khoản quản trị.
