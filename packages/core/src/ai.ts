@@ -48,15 +48,27 @@ export interface StyleSignals {
   notes: string[];
 }
 
+// Cụm dài xét trước để "một cách hiệu quả" không bị đếm thêm lần nữa thành "hiệu quả"
+const AI_PHRASES_SORTED = [...AI_PHRASES].sort((a, b) => b.length - a.length);
+
 function countPhrases(keys: string[], t0: number, t1: number): number {
   let n = 0;
-  for (let i = t0; i < t1; i++) {
-    for (const p of AI_PHRASES) {
+  let i = t0;
+  while (i < t1) {
+    let matched = 0;
+    for (const p of AI_PHRASES_SORTED) {
       if (i + p.length > t1) continue;
       let ok = true;
       for (let k = 0; k < p.length; k++) if (keys[i + k] !== p[k]) { ok = false; break; }
-      if (ok) n++;
+      if (ok) {
+        matched = p.length;
+        break;
+      }
     }
+    if (matched) {
+      n++;
+      i += matched;
+    } else i++;
   }
   return n;
 }

@@ -113,7 +113,7 @@ export function AiScreen({ session }: { session: Session }) {
 
   const highlight = analysis && analysis.textKey === doc?.text;
   const ratiosSorted = analysis?.lm ? analysis.lm.ratios.filter((x): x is number => x !== null).sort((x, y) => x - y) : [];
-  const lowCut = ratiosSorted.length ? ratiosSorted[Math.floor(ratiosSorted.length * 0.3)] : -1;
+  const lowCut = ratiosSorted.length ? ratiosSorted[Math.max(0, Math.ceil(ratiosSorted.length * 0.3) - 1)] : -1;
 
   return (
     <div className="stack">

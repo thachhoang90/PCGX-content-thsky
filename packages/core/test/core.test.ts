@@ -20,6 +20,7 @@ import {
   compareFiles,
   styleSignals,
   calibrateThreshold,
+  type CalibrationSample,
 } from '../src';
 import {
   CORPUS,
@@ -366,8 +367,8 @@ describe('tín hiệu văn phong (phát hiện AI)', () => {
 
   it('hiệu chỉnh ngưỡng từ mẫu gắn nhãn', () => {
     expect(calibrateThreshold([{ label: 'ai', score: 0.9 }])).toBeNull();
-    const s = [0.1, 0.2, 0.25, 0.3, 0.35].map((score) => ({ label: 'human' as const, score }))
-      .concat([0.6, 0.7, 0.75, 0.8, 0.9].map((score) => ({ label: 'ai' as const, score })));
+    const s: CalibrationSample[] = [0.1, 0.2, 0.25, 0.3, 0.35].map((score): CalibrationSample => ({ label: 'human', score }))
+      .concat([0.6, 0.7, 0.75, 0.8, 0.9].map((score): CalibrationSample => ({ label: 'ai', score })));
     const c = calibrateThreshold(s)!;
     expect(c.accuracy).toBe(1);
     expect(c.higherIsAi).toBe(true);
