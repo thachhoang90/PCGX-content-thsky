@@ -76,3 +76,10 @@ Máy chủ thử chạy ở `http://localhost:8787`, trả kết quả tìm ki�
 
 - Mục Quản trị > Nhật ký dùng: số lượt Google, Bing theo từng người và ước tính tiền (theo đơn giá đặt trong `worker/wrangler.toml`: `PRICE_GOOGLE`, `PRICE_BING`).
 - Số dư thật xem trên trang quản lý của Serper và DataForSEO.
+
+## Thử phần phát hiện AI (giai đoạn 5)
+
+1. Mở mục Phát hiện AI, dán một văn bản dài trên 300 âm tiết, bấm "Phân tích văn phong (nhanh)". Phần này chạy ngay, không cần mạng.
+2. Bấm "Chấm bằng mô hình trên máy". Lần đầu ứng dụng tải khoảng 500 MB từ Hugging Face; máy cần mạng và khoảng 2 GB RAM trống. Mỗi câu mất khoảng 1 đến vài giây tùy máy [CẦN KIỂM CHỨNG].
+3. Chuẩn bị ít nhất 5 bài chắc chắn do người viết (ví dụ bài đã đăng trước năm 2022) và 5 bài do AI viết (nhờ ChatGPT, Claude, Gemini viết cùng chủ đề). Chấm từng bài rồi bấm "Đây là văn người viết" hoặc "Đây là văn AI viết".
+4. Báo lại cho tôi: điểm của từng bài, máy chạy có chậm hay lỗi gì, và sau hiệu chỉnh ứng dụng tách đúng được bao nhiêu phần trăm. Tôi sẽ chỉnh trọng số theo số liệu đó.

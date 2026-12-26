@@ -66,9 +66,21 @@ Mã: `packages/core/src`. Kiểm thử: `packages/core/test/core.test.ts` (chạ
 - So nhiều tệp: so từng cặp, báo phần của tệp A trùng tệp B và ngược lại.
 - Chưa làm: tự cập nhật ứng dụng (kho GitHub riêng tư cần token để tải bản mới, không nên nhúng vào bộ cài), ký số bộ cài.
 
+## Phát hiện nội dung AI (`ai.ts`, `app/src/workers/lm.worker.ts`, giai đoạn 5)
+
+Điểm hiển thị là "điểm giống văn AI", không phải xác suất đã kiểm chứng. Mức tin cậy luôn ghi thấp hoặc rất thấp.
+
+1. Văn phong (chạy ngay, không cần mô hình): độ dao động độ dài câu, mật độ cụm từ khuôn mẫu (ngoài ra, bên cạnh đó, đóng vai trò quan trọng, góp phần…), tỷ lệ câu kết thúc bằng dấu chấm, độ đa dạng từ vựng. Trọng số phỏng đoán [CẦN KIỂM CHỨNG].
+2. Mô hình ngôn ngữ trên máy: Qwen2.5 0.5B Instruct bản ONNX lượng tử 8 bit (khoảng 500 MB, tải từ Hugging Face lần đầu, lưu trong bộ nhớ đệm của ứng dụng). Với mỗi câu (tối đa 40 câu), tính log-loss trung bình và entropy dự đoán; tỷ lệ loss/entropy thấp là văn "dễ đoán", dấu hiệu thường gặp ở văn AI. Giống phương pháp Binoculars nhưng dùng một mô hình thay vì hai. Văn bản không rời khỏi máy.
+3. Điểm gộp: mô hình 60%, văn phong 40%.
+4. Hiệu chỉnh: người dùng gắn nhãn "văn người viết" hoặc "văn AI viết" cho văn bản đã biết chắc. Có đủ 5 mẫu mỗi loại, ứng dụng chọn ngưỡng tách hai nhóm tốt nhất trên chính các mẫu đó và báo kết luận nghiêng về bên nào. Chỉ lưu điểm số, không lưu nội dung.
+5. Tùy chọn: nhận xét văn phong qua KingOfAPI (MODEL_CONFIRM), chỉ mô tả dấu hiệu, không chấm điểm. Bị chặn khi tích "Tài liệu nội bộ".
+
+Chưa kiểm chứng: môi trường phát triển không tải được mô hình nên phần chấm bằng mô hình chưa chạy thật lần nào. Đã thử: phần văn phong, giao diện, đường lỗi khi không tải được mô hình. Qwen2.5 0.5B nhỏ, khả năng tiếng Việt hạn chế; độ chính xác với văn tiếng Việt chưa biết. Chưa có API thương mại (GPTZero, Copyleaks) vì giá API phải liên hệ bán hàng.
+
 ## Đã kiểm thử
 
-Bộ mẫu trong `packages/core/src/demo.ts`: 5 trang giả lập (văn bản tự soạn về sức khỏe trẻ em), các tài liệu thử: chép nguyên văn, trộn nhiều nguồn có sửa từ, Unicode tổ hợp, trích dẫn và tài liệu tham khảo, nguồn chỉ có trên Bing, trang chặn tải, văn bản tự viết. 29 bài kiểm thử đạt, gồm: chép nguyên văn ra trên 95% với tối đa 2 lượt tìm; văn bản tự viết ra 0%; danh sách loại trừ; dừng khi hết hạn mức; tính lại khi bỏ qua nguồn.
+Bộ mẫu trong `packages/core/src/demo.ts`: 5 trang giả lập (văn bản tự soạn về sức khỏe trẻ em), các tài liệu thử: chép nguyên văn, trộn nhiều nguồn có sửa từ, Unicode tổ hợp, trích dẫn và tài liệu tham khảo, nguồn chỉ có trên Bing, trang chặn tải, văn bản tự viết. 31 bài kiểm thử đạt, gồm: chép nguyên văn ra trên 95% với tối đa 2 lượt tìm; văn bản tự viết ra 0%; danh sách loại trừ; dừng khi hết hạn mức; tính lại khi bỏ qua nguồn.
 
 ## Chưa kiểm chứng (cần chạy với khóa thật)
 

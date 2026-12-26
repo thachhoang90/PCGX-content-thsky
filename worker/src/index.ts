@@ -6,7 +6,7 @@
  */
 import { PBKDF2_ITER, hashPassword, sha256Hex, signSession, timingSafeEqual, verifySession } from './crypto';
 import { ProviderError, providerFor, providerStatus, type ProviderEnv, type SearchHit } from './providers';
-import { LlmError, confirmPairs, listModels, llmStatus, ocrImage, type LlmEnv } from './llm';
+import { LlmError, confirmPairs, listModels, llmStatus, ocrImage, styleReview, type LlmEnv } from './llm';
 
 export interface Env extends ProviderEnv, LlmEnv {
   DB: D1Database;
@@ -375,6 +375,14 @@ async function llmOcr(req: Request, u: UserRow, env: Env) {
   return json({ text: r.text });
 }
 
+async function llmStyle(req: Request, u: UserRow, env: Env) {
+  const b = await body<{ text?: string }>(req);
+  if (typeof b.text !== 'string' || b.text.trim().length < 50) throw new HttpError(400, 'bad_text', 'Văn bản quá ngắn');
+  const r = await styleReview(env, b.text);
+  await logLlm(env, u, r);
+  return json({ review: r.text });
+}
+
 // ---------------------------------------------------------------- quản trị
 
 async function adminListUsers(env: Env) {
@@ -514,6 +522,7 @@ export default {
       if (path === '/fetch' && req.method === 'POST') return await fetchPage(req, env);
       if (path === '/llm/confirm' && req.method === 'POST') return await llmConfirm(req, u, env);
       if (path === '/llm/ocr' && req.method === 'POST') return await llmOcr(req, u, env);
+      if (path === '/llm/style' && req.method === 'POST') return await llmStyle(req, u, env);
 
       if (path.startsWith('/admin/')) {
         requireAdmin(u);

@@ -112,7 +112,7 @@ export function App() {
             }}
           />
         )}
-        {tab === 'ai' && <AiScreen />}
+        {tab === 'ai' && <AiScreen session={session} />}
         {tab === 'library' && <LibraryScreen />}
         {tab === 'history' && (
           <HistoryScreen

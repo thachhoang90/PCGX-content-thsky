@@ -108,3 +108,20 @@ export async function listModels(env: LlmEnv): Promise<string[]> {
   const data = (await res.json()) as { data?: Array<{ id?: string }> };
   return (data.data ?? []).map((m) => m.id ?? '').filter(Boolean);
 }
+
+/** Nhận xét văn phong cho tab Phát hiện AI. Chỉ mô tả dấu hiệu, không chấm điểm. */
+export async function styleReview(env: LlmEnv, text: string) {
+  return chat(
+    env,
+    env.MODEL_CONFIRM,
+    [
+      {
+        role: 'system',
+        content:
+          'Bạn là biên tập viên tiếng Việt. Đọc đoạn văn và liệt kê ngắn gọn (tối đa 6 gạch đầu dòng) các dấu hiệu văn phong thường gặp ở văn do AI sinh ra nếu có (cấu trúc lặp, từ nối khuôn mẫu, câu đều nhau, khái quát chung chung, thiếu chi tiết cụ thể), và các dấu hiệu của văn người viết nếu có. Không kết luận văn bản do AI viết hay không, không đưa ra tỷ lệ phần trăm. Trả lời bằng tiếng Việt.',
+      },
+      { role: 'user', content: text.slice(0, 6000) },
+    ],
+    500,
+  );
+}

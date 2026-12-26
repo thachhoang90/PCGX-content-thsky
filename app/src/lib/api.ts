@@ -108,6 +108,9 @@ export class Api {
   ocr(image: string) {
     return this.call<{ text: string }>('/llm/ocr', { method: 'POST', body: JSON.stringify({ image }) });
   }
+  styleReview(text: string) {
+    return this.call<{ review: string }>('/llm/style', { method: 'POST', body: JSON.stringify({ text }) });
+  }
   // quản trị
   models() {
     return this.call<{ models: string[] }>('/admin/models');

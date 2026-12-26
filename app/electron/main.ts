@@ -11,6 +11,15 @@ import { pathToFileURL } from 'node:url';
 const DIST = path.join(__dirname, '..', 'dist');
 const MAX_BYTES = 8 * 1024 * 1024;
 const TIMEOUT_MS = 20_000;
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json',
+  '.png': 'image/png',
+};
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -115,7 +124,9 @@ app.whenReady().then(() => {
     const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
     const file = path.normalize(path.join(DIST, rel));
     if (!file.startsWith(DIST)) return new Response('Không tìm thấy', { status: 404 });
-    return net.fetch(pathToFileURL(file).toString());
+    const res = await net.fetch(pathToFileURL(file).toString());
+    const type = MIME[path.extname(file).toLowerCase()];
+    return type ? new Response(res.body, { status: res.status, headers: { 'Content-Type': type } }) : res;
   });
   ipcMain.handle('qdv:fetch-url', fetchUrl);
   ipcMain.on('qdv:open-external', (_e, url: string) => {

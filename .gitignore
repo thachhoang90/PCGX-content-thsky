@@ -8,3 +8,4 @@ release/
 *.log
 scratch/
 .DS_Store
+app/public/ort/

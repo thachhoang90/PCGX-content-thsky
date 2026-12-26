@@ -18,6 +18,8 @@ import {
   compareWithRepository,
   mergeSources,
   compareFiles,
+  styleSignals,
+  calibrateThreshold,
 } from '../src';
 import {
   CORPUS,
@@ -343,5 +345,32 @@ describe('kho nội bộ và so nhiều tệp', () => {
     expect(ab.percentOfB).toBeGreaterThan(95);
     expect(ab.percentOfA).toBeLessThan(ab.percentOfB);
     expect(pairs.find((p) => p.a === 1 && p.b === 2)!.percentOfA).toBe(0);
+  });
+});
+
+describe('tín hiệu văn phong (phát hiện AI)', () => {
+  const aiLike = Array(6)
+    .fill(
+      'Ngoài ra, việc chăm sóc sức khỏe trẻ em đóng vai trò quan trọng trong sự phát triển toàn diện. Bên cạnh đó, phụ huynh cần chủ động nâng cao hiểu biết một cách hiệu quả. Hơn nữa, nhà trường góp phần thúc đẩy thói quen tích cực và bền vững.',
+    )
+    .join(' ');
+  const humanLike = `${ORIGINAL_PARAGRAPH} Vậy thôi? Không hẳn. ${ORIGINAL_PARAGRAPH_2} Có buổi chỉ vài trăm lượt xem, có buổi lên tới hàng chục nghìn, tùy chủ đề và tùy cả thời tiết hôm đó nữa! Nhóm vẫn đang rút kinh nghiệm.`;
+
+  it('văn khuôn mẫu cho điểm cao hơn văn tự nhiên', () => {
+    const a = styleSignals(aiLike);
+    const h = styleSignals(humanLike);
+    expect(a.phraseDensity).toBeGreaterThan(h.phraseDensity);
+    expect(a.styleScore).toBeGreaterThan(h.styleScore);
+    expect(h.notes.length).toBeGreaterThan(0); // văn ngắn bị cảnh báo
+  });
+
+  it('hiệu chỉnh ngưỡng từ mẫu gắn nhãn', () => {
+    expect(calibrateThreshold([{ label: 'ai', score: 0.9 }])).toBeNull();
+    const s = [0.1, 0.2, 0.25, 0.3, 0.35].map((score) => ({ label: 'human' as const, score }))
+      .concat([0.6, 0.7, 0.75, 0.8, 0.9].map((score) => ({ label: 'ai' as const, score })));
+    const c = calibrateThreshold(s)!;
+    expect(c.accuracy).toBe(1);
+    expect(c.higherIsAi).toBe(true);
+    expect(c.threshold).toBeGreaterThan(0.35);
   });
 });

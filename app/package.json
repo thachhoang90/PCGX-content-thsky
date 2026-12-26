@@ -1,6 +1,6 @@
 {
   "name": "@qdv/app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Quét đạo văn: giao diện dùng chung cho bản Windows và bản web",
   "author": "Hoàng Ngọc Thạch",
@@ -14,9 +14,13 @@
     "build": "npm run build:renderer && npm run build:electron",
     "start": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win nsis --publish never",
-    "dist:dir": "npm run build && electron-builder --dir --publish never"
+    "dist:dir": "npm run build && electron-builder --dir --publish never",
+    "prebuild:web": "node scripts/copy-ort.mjs",
+    "prebuild:renderer": "node scripts/copy-ort.mjs",
+    "predev": "node scripts/copy-ort.mjs"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.4.0",
