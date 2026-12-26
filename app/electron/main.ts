@@ -3,8 +3,8 @@
  * Giao diện chạy trong cửa sổ cách ly (contextIsolation, sandbox), phục vụ qua giao thức app:// riêng.
  * Việc tải trang nguồn làm ở đây vì tiến trình chính không bị chặn CORS.
  */
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
-import { writeFile } from 'node:fs/promises';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, shell } from 'electron';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { autoUpdater } from 'electron-updater';
@@ -89,6 +89,55 @@ async function fetchUrl(_e: unknown, url: string) {
   }
 }
 
+/**
+ * Gọi API dịch vụ (Serper, DataForSEO, KingOfAPI) từ tiến trình chính cho chế độ dùng khóa riêng,
+ * vì tiến trình chính không bị chặn CORS. Chỉ nhận https tới tên miền công cộng.
+ */
+async function apiCall(_e: unknown, req: { url: string; method?: string; headers?: Record<string, string>; body?: string }) {
+  let u: URL;
+  try {
+    u = new URL(String(req?.url));
+  } catch {
+    return { status: 0, body: '', error: 'bad_url' };
+  }
+  if (u.protocol !== 'https:' || blockedHost(u.hostname)) return { status: 0, body: '', error: 'blocked' };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 90_000);
+  try {
+    const res = await net.fetch(u.toString(), {
+      method: req.method === 'GET' ? 'GET' : 'POST',
+      headers: req.headers || {},
+      body: req.method === 'GET' ? undefined : String(req.body ?? ''),
+      signal: ctrl.signal,
+    });
+    const body = await res.text();
+    return { status: res.status, body: body.length > 4_000_000 ? '' : body };
+  } catch (err) {
+    return { status: 0, body: '', error: String((err as Error)?.message || err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Khóa API của chế độ dùng khóa riêng, mã hóa bằng tài khoản Windows (DPAPI) qua safeStorage. */
+const keysFile = () => path.join(app.getPath('userData'), 'direct-keys.bin');
+async function keysSave(_e: unknown, json: string) {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  await writeFile(keysFile(), safeStorage.encryptString(String(json)));
+  return true;
+}
+async function keysLoad() {
+  try {
+    return safeStorage.decryptString(await readFile(keysFile()));
+  } catch {
+    return null;
+  }
+}
+async function keysClear() {
+  await rm(keysFile(), { force: true });
+  return true;
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -130,6 +179,10 @@ app.whenReady().then(() => {
     return type ? new Response(res.body, { status: res.status, headers: { 'Content-Type': type } }) : res;
   });
   ipcMain.handle('qdv:fetch-url', fetchUrl);
+  ipcMain.handle('qdv:api-call', apiCall);
+  ipcMain.handle('qdv:keys-save', keysSave);
+  ipcMain.handle('qdv:keys-load', keysLoad);
+  ipcMain.handle('qdv:keys-clear', keysClear);
   ipcMain.on('qdv:open-external', (_e, url: string) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
   });

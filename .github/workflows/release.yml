@@ -1,4 +1,5 @@
 # Tự tạo bản phát hành trên Releases khi số phiên bản trong app/package.json đổi.
+# Kèm tệp zip thư mục máy chủ PHP (server-php/qdv-api) để tải lên hosting.
 # latest.yml được tải lên cùng bộ cài để bản Windows tự cập nhật.
 # Bộ cài .exe chưa ký số: Windows SmartScreen sẽ cảnh báo lần đầu (bấm "More info" > "Run anyway").
 name: Phát hành bản Windows
@@ -44,4 +45,6 @@ jobs:
         shell: bash
         run: |
           V="${{ needs.check.outputs.version }}"
-          gh release create "v$V" app/release/QuetDaoVan-Setup-$V.exe app/release/QuetDaoVan-Setup-$V.exe.blockmap app/release/latest.yml --repo "$GITHUB_REPOSITORY" --title "Quét đạo văn $V" --notes "Bộ cài Windows phiên bản $V (chưa ký số)."
+          # Thư mục máy chủ PHP cho hosting chia sẻ (StableHost), giữ cả tệp ẩn .htaccess
+          (cd server-php && 7z a -tzip "../qdv-api-$V.zip" qdv-api -xr!config.php)
+          gh release create "v$V" app/release/QuetDaoVan-Setup-$V.exe app/release/QuetDaoVan-Setup-$V.exe.blockmap app/release/latest.yml "qdv-api-$V.zip" --repo "$GITHUB_REPOSITORY" --title "Quét đạo văn $V" --notes "Bộ cài Windows phiên bản $V (chưa ký số): tệp QuetDaoVan-Setup-$V.exe. Máy chủ cho hosting PHP + MySQL (StableHost, cPanel): tệp qdv-api-$V.zip, cách cài xem docs/HUONG_DAN_CAI_DAT.md."

@@ -68,6 +68,12 @@ Mã: `packages/core/src`. Kiểm thử: `packages/core/test/core.test.ts` (chạ
 - Tự cập nhật (từ 0.3.0): bản Windows đọc latest.yml trên Releases của kho công khai, tải bản mới ở nền rồi hỏi khởi động lại. Bản 0.2.1 trở về trước chưa có tính năng này, cần cài tay bản 0.3.0 một lần.
 - Chưa làm: ký số bộ cài (cần chứng thư ký mã do anh mua; khi có, thêm vào biến bí mật của GitHub là xong).
 
+## Máy chủ và chế độ khóa riêng (từ 0.4.0)
+
+- Máy chủ PHP + MySQL (`server-php/qdv-api`) cho hosting chia sẻ có cPanel, cùng cách gọi với bản Cloudflare: băm mật khẩu PBKDF2-SHA256 100.000 vòng, phiên ký HMAC 7 ngày, khóa tạm 15 phút sau 5 lần sai, hạn mức tháng, bộ nhớ đệm kết quả tìm kiếm 30 ngày, nhật ký dùng. Tìm nhiều câu cùng lúc bằng curl_multi. Tải trang hộ bản web: chỉ http/https, cổng 80/443, chặn địa chỉ nội bộ sau khi phân giải tên miền và ghim IP đã kiểm tra để tránh đổi DNS giữa chừng, giới hạn 6 MB, tối đa 5 lần chuyển hướng.
+- Đã chạy thử trên Apache 2.4 + PHP 8.3 + MariaDB 10.11 (có .htaccess, có và không có mod_rewrite), và SQLite. Chưa thử trên chính StableHost (có thể là LiteSpeed, có ModSecurity) và PHP 7.4.
+- Chế độ khóa riêng: ứng dụng gọi thẳng Serper, DataForSEO, KingOfAPI bằng khóa người dùng nhập. Bản Windows gọi qua tiến trình chính nên không bị chặn CORS, tự tải trang nguồn, khóa mã hóa bằng DPAPI qua safeStorage. Bản web gọi thẳng từ trình duyệt; không có máy chủ tải hộ nên chỉ so đoạn trích, tỷ lệ trùng thấp hơn thực tế. Có bộ nhớ đệm 400 truy vấn gần nhất trên máy, 30 ngày. Chưa biết Serper, DataForSEO, KingOfAPI có cho gọi thẳng từ trình duyệt không [CẦN KIỂM CHỨNG].
+
 ## Phát hiện nội dung AI (`ai.ts`, `app/src/workers/lm.worker.ts`, giai đoạn 5)
 
 Điểm hiển thị là "điểm giống văn AI", không phải xác suất đã kiểm chứng. Mức tin cậy luôn ghi thấp hoặc rất thấp.

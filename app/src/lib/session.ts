@@ -1,9 +1,12 @@
 import { Api, type MeResponse } from './api';
 import { createMockWeb, CORPUS, type SearchFn } from '@qdv/core';
 import { makeFetchPage } from './platform';
+import { DirectApi, loadKeys } from './direct';
 
 export interface Session {
   demo: boolean;
+  /** Dùng khóa riêng, gọi thẳng dịch vụ, không qua máy chủ */
+  direct?: boolean;
   api: Api | null;
   me: MeResponse | null;
 }
@@ -19,7 +22,8 @@ export function saveServer(url: string) {
 }
 
 export function storeSession(api: Api) {
-  localStorage.setItem(KEY, JSON.stringify({ baseUrl: api.baseUrl, token: api.token }));
+  if (api instanceof DirectApi) localStorage.setItem(KEY, JSON.stringify({ direct: true }));
+  else localStorage.setItem(KEY, JSON.stringify({ baseUrl: api.baseUrl, token: api.token }));
 }
 
 export function clearSession() {
@@ -30,7 +34,14 @@ export async function restoreSession(): Promise<Session | null> {
   const raw = localStorage.getItem(KEY);
   if (!raw) return null;
   try {
-    const { baseUrl, token } = JSON.parse(raw) as { baseUrl: string; token: string };
+    const saved = JSON.parse(raw) as { baseUrl: string; token: string; direct?: boolean };
+    if (saved.direct) {
+      const keys = await loadKeys();
+      if (!keys) throw new Error('no keys');
+      const api = new DirectApi(keys);
+      return { demo: false, direct: true, api, me: await api.me() };
+    }
+    const { baseUrl, token } = saved;
     const api = new Api(baseUrl, token);
     const me = await api.me();
     return { demo: false, api, me };

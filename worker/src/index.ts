@@ -55,7 +55,7 @@ class HttpError extends Error {
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-QDV-Token',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -100,7 +100,7 @@ async function usedThisMonth(env: Env, userId: number): Promise<number> {
 
 async function authUser(req: Request, env: Env): Promise<UserRow> {
   const h = req.headers.get('Authorization') || '';
-  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : req.headers.get('X-QDV-Token') || '';
   if (!token) throw new HttpError(401, 'unauthorized', 'Chưa đăng nhập');
   const claims = await verifySession(token, env.SESSION_SECRET);
   if (!claims) throw new HttpError(401, 'unauthorized', 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại');

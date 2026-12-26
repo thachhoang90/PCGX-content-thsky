@@ -1,85 +1,121 @@
-# Hướng dẫn cài đặt máy chủ và khóa API
+# Hướng dẫn cài đặt
 
-Làm một lần. Các bước dưới đây chạy trên máy Windows của anh, trong thư mục mã nguồn đã tải từ GitHub về. Cần cài Node.js 22 (nodejs.org) và Git trước.
+Có ba cách dùng, từ dễ đến đầy đủ:
 
-```
-git clone https://github.com/<tài khoản>/<tên kho>.git
-cd <tên kho>
-npm ci
-```
+1. Dùng thử với dữ liệu mẫu: không cần gì, không tìm trên mạng.
+2. Chạy thử quét thật bằng khóa riêng: chỉ cần khóa Serper (Google), không cần máy chủ. Hợp để anh tự thử trước.
+3. Dựng máy chủ trên StableHost: có tài khoản quản trị, tạo tài khoản cho người khác, hạn mức, nhật ký dùng, bộ nhớ đệm dùng chung. Khóa API nằm trên máy chủ, người dùng không thấy khóa.
 
-## 1. Cloudflare (máy chủ, miễn phí)
+## Tải ứng dụng
 
-1. Tạo tài khoản miễn phí tại dash.cloudflare.com.
-2. Đăng nhập Cloudflare từ máy: `npx wrangler login` (trình duyệt mở ra, bấm Allow).
-3. Tạo cơ sở dữ liệu: `npx wrangler d1 create qdv`. Lệnh in ra một dòng `database_id = "..."`. Mở `worker/wrangler.toml`, thay dãy `00000000-...` bằng mã đó.
-4. Tạo bảng: `npm -w worker run db:init:remote`
-5. Tạo chuỗi bí mật ký phiên đăng nhập:
-   - Sinh chuỗi ngẫu nhiên: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-   - Nhập vào Worker: `cd worker` rồi `npx wrangler secret put SESSION_SECRET`, dán chuỗi vừa sinh.
-6. Đưa máy chủ lên: `npx wrangler deploy`. Lệnh in ra địa chỉ dạng `https://quet-dao-van.<tên>.workers.dev`. Ghi lại địa chỉ này.
-7. Tạo tài khoản quản trị: `npm run create-admin -- --username thach --name "Hoàng Ngọc Thạch"`. Lệnh hỏi mật khẩu (không hiện khi gõ).
+- Bộ cài Windows: mục Releases của kho, tệp `QuetDaoVan-Setup-<phiên bản>.exe`. Bộ cài chưa ký số nên Windows SmartScreen cảnh báo lần đầu: bấm "More info" rồi "Run anyway". Từ bản 0.3.0, ứng dụng tự cập nhật khi có bản mới.
+- Bản web: https://thachhoang90.github.io/PCGX-content-thsky/
 
-Kiểm tra: mở `https://quet-dao-van.<tên>.workers.dev/health` trên trình duyệt, thấy `"ok":true` là được.
+## Lấy khóa dịch vụ tìm kiếm
 
-## 2. Serper (kết quả Google)
+### Serper (kết quả Google, bắt buộc)
 
-1. Đăng ký tại serper.dev, có 2.500 lượt miễn phí. [CẦN KIỂM CHỨNG hạn dùng tín dụng trên trang của họ]
+1. Đăng ký tại serper.dev, có lượt dùng miễn phí ban đầu. [CẦN KIỂM CHỨNG số lượt và hạn dùng trên trang của họ]
 2. Vào mục API Key, sao chép khóa.
-3. Trong thư mục `worker`: `npx wrangler secret put SERPER_KEY`, dán khóa.
 
-## 3. DataForSEO (kết quả Bing, chỉ dùng dự phòng)
+### DataForSEO (kết quả Bing, dự phòng, có thể bỏ qua lúc đầu)
 
 1. Đăng ký tại dataforseo.com.
 2. Trong trang quản lý, mục API Access, lấy API login và API password (khác mật khẩu đăng nhập trang).
-3. Trong thư mục `worker`:
-   - `npx wrangler secret put DATAFORSEO_LOGIN`
-   - `npx wrangler secret put DATAFORSEO_PASSWORD`
 
-Có thể bỏ qua bước này lúc đầu: ứng dụng vẫn quét bằng Google, mục Bing sẽ báo chưa cấu hình.
+### KingOfAPI (mô hình chữ, tùy chọn)
 
-## 4. GitHub (bộ cài Windows và bản web)
+Dùng cho: xác nhận câu nghi viết lại, đọc PDF chụp thành chữ, nhận xét văn phong, chọn cụm tìm kiếm. Lấy khóa trong trang tài khoản kingofapi.store. Mã model lấy bằng nút "Lấy danh sách mã model" trong ứng dụng.
 
-1. Trong kho: Settings > Secrets and variables > Actions > tab Variables > New repository variable: tên `QDV_API_URL`, giá trị là địa chỉ Worker ở bước 1.6. Bộ cài và bản web sẽ điền sẵn địa chỉ này ở màn đăng nhập.
-2. Bản web: Settings > Pages > Source chọn GitHub Actions. Kho riêng tư cần gói GitHub trả phí mới bật được Pages [CẦN KIỂM CHỨNG theo gói hiện tại của anh]. Nếu không bật được, vẫn dùng bản Windows bình thường.
-3. Bộ cài: mỗi lần số phiên bản trong `app/package.json` đổi và mã được đẩy lên nhánh main, GitHub tự build và tạo bản phát hành ở mục Releases. Bộ cài chưa ký số nên Windows SmartScreen cảnh báo lần đầu: bấm "More info" rồi "Run anyway".
+## Cách 2: chạy thử bằng khóa riêng
 
-## 5. Tạo tài khoản cho người khác
+1. Mở ứng dụng, ở màn đăng nhập bấm "Chạy thử quét thật bằng khóa riêng".
+2. Dán khóa Serper (và DataForSEO, KingOfAPI nếu có), bấm "Bắt đầu dùng".
+3. Quét như bình thường. Mỗi câu được tìm tốn một lượt Serper của anh. Số lượt đã dùng trong tháng hiện ở mục Cài đặt.
 
-Đăng nhập bằng tài khoản quản trị, vào mục Quản trị > Tài khoản > Tạo tài khoản. Đặt hạn mức lượt tìm mỗi tháng và chế độ được phép. Gửi cho người đó tên đăng nhập, mật khẩu và đường tải bộ cài (hoặc địa chỉ bản web).
+Khác nhau giữa hai bản:
 
-## Chạy thử trên máy (không tốn tiền)
+- Bản Windows: đầy đủ. Ứng dụng tự tải trang nguồn về so cả trang. Khóa được mã hóa bằng tài khoản Windows và chỉ gửi tới chính dịch vụ đó.
+- Bản web: khóa nằm trong trình duyệt (không mã hóa), và trình duyệt không tải được trang nguồn nên chỉ so đoạn trích kết quả tìm kiếm, tỷ lệ trùng thấp hơn thực tế. Một số dịch vụ có thể chặn gọi thẳng từ trang web; khi đó ứng dụng báo rõ và anh dùng bản Windows hoặc cách 3. [CẦN KIỂM CHỨNG Serper, DataForSEO, KingOfAPI có cho gọi thẳng từ trình duyệt hay không]
 
-```
-cd worker
-copy NUL .dev.vars
-```
+Không nên dùng cách này trên máy dùng chung, và không đưa khóa cho người khác: ai có khóa là dùng được tiền trong tài khoản dịch vụ.
 
-Mở `.dev.vars`, ghi hai dòng:
+## Cách 3: dựng máy chủ trên StableHost
 
-```
-SESSION_SECRET="một chuỗi ngẫu nhiên dài ít nhất 32 ký tự"
-MOCK_SEARCH="1"
-```
+Máy chủ là một thư mục PHP nhỏ (`qdv-api`) chạy trên gói hosting chia sẻ có cPanel, dùng một cơ sở dữ liệu MySQL. Không cần dòng lệnh. Tên mục trong cPanel có thể khác đôi chút theo giao diện StableHost. [CẦN KIỂM CHỨNG tên mục trên cPanel của gói anh dùng]
 
-Rồi:
+### Bước 1. Tạo cơ sở dữ liệu MySQL
 
-```
-npm run db:init:local
-npm run create-admin -- --username thach --local
-npm run dev
-```
+1. Đăng nhập cPanel, mở "MySQL Database Wizard".
+2. Đặt tên cơ sở dữ liệu, ví dụ `qdv`. cPanel tự thêm tiền tố, thành dạng `tenhosting_qdv`. Ghi lại tên đầy đủ.
+3. Tạo người dùng cơ sở dữ liệu, ví dụ `qdvuser`, đặt mật khẩu mạnh (bấm Password Generator). Ghi lại tên đầy đủ (`tenhosting_qdvuser`) và mật khẩu.
+4. Ở bước gán quyền, tích "ALL PRIVILEGES", bấm Next.
 
-Máy chủ thử chạy ở `http://localhost:8787`, trả kết quả tìm kiếm giả lập. Mở ứng dụng, ở màn đăng nhập bấm "Đổi máy chủ" và nhập địa chỉ này.
+### Bước 2. Tải thư mục máy chủ lên
+
+1. Vào mục Releases của kho, tải tệp `qdv-api-<phiên bản>.zip`.
+2. Trong cPanel, mở "File Manager", vào thư mục `public_html` (hoặc thư mục của tên miền phụ nếu anh muốn dùng tên miền riêng cho máy chủ).
+3. Bấm Upload, chọn tệp zip. Tải xong, quay lại File Manager, bấm chuột phải vào tệp zip, chọn Extract. Được thư mục `qdv-api`. Xóa tệp zip.
+4. Trong File Manager, bấm Settings (góc trên bên phải), tích "Show Hidden Files" để kiểm tra trong `qdv-api` có tệp `.htaccess`. Thiếu tệp này thì địa chỉ máy chủ sẽ phải thêm `/index.php` (xem phần Sự cố).
+
+### Bước 3. Chọn phiên bản PHP
+
+1. Trong cPanel, mở "Select PHP Version" (hoặc "MultiPHP Manager").
+2. Chọn PHP 8.1 trở lên (tối thiểu 7.4).
+3. Ở tab Extensions, bảo đảm có tích: `pdo_mysql`, `curl`, `mbstring`, `openssl`, `intl`.
+
+### Bước 4. Bật HTTPS
+
+Bản web chạy trên https nên máy chủ cũng phải có https. Trong cPanel, mở "SSL/TLS Status", chọn tên miền, bấm "Run AutoSSL" nếu chưa có chứng chỉ. Chứng chỉ miễn phí, tự gia hạn. [CẦN KIỂM CHỨNG gói StableHost của anh có AutoSSL]
+
+### Bước 5. Chạy trang cài đặt
+
+1. Mở trình duyệt tới `https://<tên miền của anh>/qdv-api/setup.php`.
+2. Trang kiểm tra máy chủ. Dòng nào báo "chưa có" thì làm theo hướng dẫn ngay dòng đó (thường là bật thư viện ở Bước 3).
+3. Điền: tên cơ sở dữ liệu, tên người dùng, mật khẩu ở Bước 1; tên đăng nhập và mật khẩu quản trị của anh (từ 10 ký tự); khóa Serper, DataForSEO, KingOfAPI nếu đã có (có thể nhập sau).
+4. Bấm "Cài đặt". Trang báo đã cài xong, hiện địa chỉ máy chủ dạng `https://<tên miền>/qdv-api`, và tự xóa trang cài đặt. Nếu trang báo chưa tự xóa được, vào File Manager xóa tệp `setup.php`.
+5. Kiểm tra: mở `https://<tên miền>/qdv-api/health`, thấy dòng có `"ok":true` là máy chủ chạy.
+
+Trang cài đặt chỉ nhận cơ sở dữ liệu trên chính máy chủ (localhost), nên người lạ mở được trang cũng không cài được nếu không biết tên và mật khẩu cơ sở dữ liệu. Dù vậy, nên chạy trang cài đặt ngay sau khi tải thư mục lên.
+
+### Bước 6. Đăng nhập và nhập khóa
+
+1. Mở ứng dụng, ở màn đăng nhập bấm "Đổi máy chủ", nhập địa chỉ ở Bước 5, đăng nhập bằng tài khoản quản trị.
+2. Vào Quản trị > Khóa API để nhập hoặc đổi khóa, chọn mã model KingOfAPI. Khóa lưu trên máy chủ, ứng dụng không bao giờ hiện lại khóa.
+
+### Bước 7. Điền sẵn địa chỉ máy chủ cho bộ cài và bản web
+
+Trong kho GitHub: Settings > Secrets and variables > Actions > tab Variables > New repository variable: tên `QDV_API_URL`, giá trị là địa chỉ máy chủ ở Bước 5. Lần phát hành sau, bộ cài và bản web sẽ điền sẵn địa chỉ này ở màn đăng nhập. Bỏ qua bước này thì người dùng tự nhập địa chỉ lần đầu.
+
+### Tạo tài khoản cho người khác
+
+Đăng nhập bằng tài khoản quản trị, vào Quản trị > Tài khoản > Tạo tài khoản. Đặt hạn mức lượt tìm mỗi tháng và chế độ được phép. Gửi cho người đó tên đăng nhập, mật khẩu, địa chỉ máy chủ và đường tải bộ cài (hoặc địa chỉ bản web).
+
+### Sự cố thường gặp
+
+- Ứng dụng báo "Không kết nối được máy chủ": kiểm tra địa chỉ có `https://` và đúng `/qdv-api`, mở thử `/health` trên trình duyệt.
+- `/health` báo 404 hoặc trang lỗi, còn `https://<tên miền>/qdv-api/index.php/health` chạy: hosting không đọc tệp `.htaccess`. Dùng địa chỉ máy chủ `https://<tên miền>/qdv-api/index.php` trong ứng dụng.
+- Đăng nhập được nhưng mọi việc khác báo "Chưa đăng nhập": hosting bỏ tiêu đề đăng nhập. Ứng dụng từ 0.4.0 đã gửi thêm tiêu đề dự phòng; nếu vẫn lỗi, báo tôi kèm phiên bản PHP.
+- Quét báo lỗi 403 hoặc 406 dù khóa đúng: tường lửa ModSecurity của hosting chặn. Gửi yêu cầu hỗ trợ StableHost tắt ModSecurity cho thư mục `qdv-api`. [CẦN KIỂM CHỨNG]
+- Quên mật khẩu quản trị, hoặc tài khoản quản trị bị khóa: trong File Manager, đổi tên `qdv-api/config.php` thành `config.cu.php`, tải lên lại tệp `setup.php` từ tệp zip, chạy trang cài đặt với đúng cơ sở dữ liệu cũ và tên đăng nhập quản trị cũ, mật khẩu mới. Trang đặt lại mật khẩu cho tài khoản đó, giữ nguyên dữ liệu và các tài khoản khác. Khóa API đã nhập trong ứng dụng vẫn còn; khóa chỉ nằm trong `config.cu.php` thì nhập lại ở Quản trị > Khóa API. Xong thì xóa `config.cu.php`.
+
+### Sao lưu
+
+Dữ liệu trên máy chủ chỉ gồm tài khoản, nhật ký dùng và bộ nhớ đệm tìm kiếm. Sao lưu bằng cPanel > Backup > tải bản sao cơ sở dữ liệu MySQL, và tải về tệp `qdv-api/config.php` (chứa mật khẩu và khóa, cất ở nơi an toàn).
 
 ## Chi phí theo dõi ở đâu
 
-- Mục Quản trị > Nhật ký dùng: số lượt Google, Bing theo từng người và ước tính tiền (theo đơn giá đặt trong `worker/wrangler.toml`: `PRICE_GOOGLE`, `PRICE_BING`).
-- Số dư thật xem trên trang quản lý của Serper và DataForSEO.
+- Có máy chủ: Quản trị > Nhật ký dùng, số lượt Google, Bing theo từng người và ước tính tiền theo đơn giá trong `config.php` (`price_google`, `price_bing`).
+- Dùng khóa riêng: mục Cài đặt, số lượt trên máy đó trong tháng.
+- Số dư thật xem trên trang quản lý của Serper, DataForSEO, KingOfAPI.
 
-## Thử phần phát hiện AI (giai đoạn 5)
+## Máy chủ Cloudflare (cách cũ, vẫn dùng được)
+
+Thư mục `worker` là bản máy chủ cho Cloudflare Workers + D1, cùng cách gọi với bản PHP. Chỉ cần khi anh muốn chạy trên Cloudflare thay vì StableHost; cần Node.js và dòng lệnh `wrangler`. Các lệnh: `npx wrangler d1 create qdv`, `npm -w worker run db:init:remote`, `npx wrangler secret put SESSION_SECRET` (và các khóa), `npx wrangler deploy`, `npm run create-admin`.
+
+## Thử phần phát hiện AI
 
 1. Mở mục Phát hiện AI, dán một văn bản dài trên 300 âm tiết, bấm "Phân tích văn phong (nhanh)". Phần này chạy ngay, không cần mạng.
 2. Bấm "Chấm bằng mô hình trên máy". Lần đầu ứng dụng tải khoảng 500 MB từ Hugging Face; máy cần mạng và khoảng 2 GB RAM trống. Mỗi câu mất khoảng 1 đến vài giây tùy máy [CẦN KIỂM CHỨNG].
 3. Chuẩn bị ít nhất 5 bài chắc chắn do người viết (ví dụ bài đã đăng trước năm 2022) và 5 bài do AI viết (nhờ ChatGPT, Claude, Gemini viết cùng chủ đề). Chấm từng bài rồi bấm "Đây là văn người viết" hoặc "Đây là văn AI viết".
-4. Báo lại cho tôi: điểm của từng bài, máy chạy có chậm hay lỗi gì, và sau hiệu chỉnh ứng dụng tách đúng được bao nhiêu phần trăm. Tôi sẽ chỉnh trọng số theo số liệu đó.
+4. Báo lại cho tôi: điểm của từng bài, máy chạy có chậm hay lỗi gì, và sau hiệu chỉnh ứng dụng tách đúng được bao nhiêu phần trăm.

@@ -8,7 +8,8 @@
 | --- | --- |
 | `packages/core` | Lõi dùng chung: chuẩn hóa tiếng Việt, tách câu, chọn câu truy vấn, so khớp, điều phối quét, bộ mẫu thử |
 | `app` | Giao diện React dùng chung; `app/electron` là phần riêng của bản Windows |
-| `worker` | Máy chủ nhỏ trên Cloudflare Workers + D1: đăng nhập, tài khoản, hạn mức, bộ nhớ đệm, giữ khóa API |
+| `server-php/qdv-api` | Máy chủ nhỏ PHP + MySQL cho hosting chia sẻ (StableHost, cPanel): đăng nhập, tài khoản, hạn mức, bộ nhớ đệm, giữ khóa API |
+| `worker` | Cùng máy chủ đó, bản cho Cloudflare Workers + D1 (cách cũ) |
 | `docs` | Hướng dẫn cài đặt, mô tả thuật toán |
 | `.github/workflows` | Kiểm thử, phát hành bộ cài Windows lên Releases, đưa bản web lên GitHub Pages |
 
@@ -21,15 +22,17 @@ npm run typecheck           # kiểm tra kiểu TypeScript
 npm -w app run dev          # chạy giao diện trong trình duyệt (http://localhost:5173)
 npm -w app run start        # chạy bản Windows (Electron)
 npm -w app run dist:win     # đóng gói bộ cài .exe (chạy trên Windows)
-npm -w worker run dev       # chạy máy chủ thử trên máy (http://localhost:8787)
+npm -w worker run dev       # chạy máy chủ Cloudflare thử trên máy (http://localhost:8787)
+bash server-php/test.sh     # chạy thử máy chủ PHP với SQLite và kết quả tìm kiếm giả lập
 ```
 
-Chạy thử không cần tài khoản: mở ứng dụng, bấm "Dùng thử với dữ liệu mẫu".
+Chạy thử không cần tài khoản: mở ứng dụng, bấm "Dùng thử với dữ liệu mẫu". Quét thật không cần máy chủ: bấm "Chạy thử quét thật bằng khóa riêng" và nhập khóa Serper.
 
 Cài đặt máy chủ và khóa API: xem [docs/HUONG_DAN_CAI_DAT.md](docs/HUONG_DAN_CAI_DAT.md). Thuật toán và giới hạn: xem [docs/THUAT_TOAN.md](docs/THUAT_TOAN.md).
 
 ## Bảo mật
 
-- Khóa API chỉ nằm trong phần bí mật (secrets) của Worker, không bao giờ nằm trong kho mã hay ứng dụng.
+- Khóa API nằm trên máy chủ (tệp `config.php` hoặc bảng settings của bản PHP, phần bí mật của bản Cloudflare), không bao giờ nằm trong kho mã. Ứng dụng không hiện lại khóa.
+- Chế độ khóa riêng: bản Windows mã hóa khóa bằng tài khoản Windows; bản web giữ khóa trong trình duyệt.
 - Máy chủ không nhận toàn văn tài liệu: chỉ nhận cụm 8 đến 12 âm tiết để tìm kiếm. Bản web nhờ máy chủ tải hộ trang nguồn, nội dung trang không được lưu.
 - Lịch sử quét lưu trên máy người dùng.

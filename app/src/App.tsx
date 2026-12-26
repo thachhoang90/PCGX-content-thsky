@@ -89,6 +89,12 @@ export function App() {
         <div className="who">
           {session.demo ? (
             <span>Chế độ dùng thử</span>
+          ) : session.direct ? (
+            <span>
+              Dùng khóa riêng
+              <br />
+              <small>Không qua máy chủ</small>
+            </span>
           ) : (
             <span>
               {session.me?.user.displayName || session.me?.user.username}
@@ -97,7 +103,7 @@ export function App() {
             </span>
           )}
           <button className="link" onClick={logout}>
-            {session.demo ? 'Thoát dùng thử' : 'Đăng xuất'}
+            {session.demo || session.direct ? 'Thoát' : 'Đăng xuất'}
           </button>
         </div>
       </aside>
@@ -126,7 +132,7 @@ export function App() {
           />
         )}
         {tab === 'admin' && isAdmin && session.api && <AdminScreen api={session.api} me={session.me!} />}
-        {tab === 'settings' && <SettingsScreen session={session} onLogout={logout} />}
+        {tab === 'settings' && <SettingsScreen session={session} onLogout={logout} onSession={setSession} />}
       </main>
     </div>
   );

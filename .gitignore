@@ -9,3 +9,6 @@ release/
 scratch/
 .DS_Store
 app/public/ort/
+server-php/qdv-api/config.php
+server-php/qdv-api/config.*.php
+!server-php/qdv-api/config.sample.php

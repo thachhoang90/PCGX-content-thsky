@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Api, MeResponse, PublicUser } from '../lib/api';
+import type { Api, KeyName, KeysInfo, MeResponse, PublicUser } from '../lib/api';
 
 type Sub = 'users' | 'usage' | 'keys' | 'exclusions';
 const MODES = [
@@ -287,32 +287,94 @@ function Usage({ api }: { api: Api }) {
 }
 
 function Keys({ me, api }: { me: MeResponse; api: Api }) {
-  const p = me.providers;
+  const [info, setInfo] = useState<KeysInfo | null>(null);
+  const [form, setForm] = useState<Partial<Record<KeyName, string>>>({});
   const [models, setModels] = useState<string[] | null>(null);
   const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    api
+      .keysInfo()
+      .then((r) => {
+        setInfo(r);
+        if (r.models) setForm({ ...r.models });
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+  // Máy chủ PHP trả thêm tên model và cho nhập khóa ngay trong ứng dụng; máy chủ Cloudflare thì không
+  const editable = !!info?.models;
+  const p = info?.providers ?? me.providers;
+  const llm = info?.llm ?? me.llm;
+  const set = (k: KeyName) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  const save = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      const body: Partial<Record<KeyName, string>> = {};
+      const secrets: KeyName[] = ['serper_key', 'dataforseo_login', 'dataforseo_password', 'kingofapi_key'];
+      for (const [k, v] of Object.entries(form)) {
+        if (v === undefined) continue;
+        // ô khóa bí mật để trống nghĩa là giữ khóa cũ
+        if (secrets.includes(k as KeyName) && !v.trim()) continue;
+        body[k as KeyName] = v.trim();
+      }
+      const r = await api.putKeys(body);
+      setInfo(r);
+      setForm({ ...(r.models ?? {}) });
+      setMsg('Đã lưu. Áp dụng cho mọi tài khoản ngay từ lần quét sau.');
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const secret = (k: KeyName, label: string, ok: boolean) => (
+    <label>
+      {label} <span className="muted small">({ok ? 'đã có, để trống nếu không đổi' : 'chưa có'})</span>
+      <input type="password" autoComplete="new-password" value={form[k] ?? ''} onChange={set(k)} placeholder={ok ? '••••••••' : ''} />
+    </label>
+  );
+  const plain = (k: KeyName, label: string) => (
+    <label>
+      {label}
+      <input list="admin-models" value={form[k] ?? ''} onChange={set(k)} spellCheck={false} />
+    </label>
+  );
   return (
-    <div className="card">
+    <div className="card narrow">
       <h2>Khóa API</h2>
-      <p className="muted small">Khóa chỉ nằm trong phần bí mật (secrets) của máy chủ Cloudflare, ứng dụng không bao giờ hiện khóa.</p>
       <ul>
-        <li>Google qua Serper: {p.google ? 'đã cấu hình' : 'chưa cấu hình (lệnh: npx wrangler secret put SERPER_KEY)'}</li>
-        <li>Bing qua DataForSEO: {p.bing ? 'đã cấu hình' : 'chưa cấu hình (lệnh: npx wrangler secret put DATAFORSEO_LOGIN và DATAFORSEO_PASSWORD)'}</li>
-        {p.mock && <li>Máy chủ đang ở chế độ giả lập (MOCK_SEARCH=1): kết quả tìm kiếm là giả, không tốn tiền.</li>}
+        <li>Google qua Serper: {p.google ? 'đã cấu hình' : 'chưa cấu hình'}</li>
+        <li>Bing qua DataForSEO: {p.bing ? 'đã cấu hình' : 'chưa cấu hình'}</li>
+        <li>Mô hình chữ KingOfAPI: {llm?.configured ? 'đã có khóa' : 'chưa có khóa'}; xác nhận câu viết lại {llm?.confirm ? 'bật' : 'tắt'}; đọc ảnh PDF {llm?.ocr ? 'bật' : 'tắt'}</li>
+        {p.mock && <li>Máy chủ đang ở chế độ giả lập: kết quả tìm kiếm là giả, không tốn tiền.</li>}
       </ul>
-      <p className="muted small">Số dư tài khoản Serper và DataForSEO xem trên trang quản lý của từng dịch vụ.</p>
-      <h3>Mô hình chữ (KingOfAPI)</h3>
-      <ul>
-        <li>Khóa: {me.llm?.configured ? 'đã cấu hình' : 'chưa cấu hình (lệnh: npx wrangler secret put KINGOFAPI_KEY)'}</li>
-        <li>Xác nhận câu viết lại: {me.llm?.confirm ? 'bật' : 'chưa chọn model (MODEL_CONFIRM trong wrangler.toml)'}</li>
-        <li>Đọc ảnh PDF thành chữ: {me.llm?.ocr ? 'bật' : 'chưa chọn model (MODEL_OCR trong wrangler.toml)'}</li>
-      </ul>
-      {me.llm?.configured && (
+      {info && !editable && (
+        <p className="muted small">Máy chủ này (Cloudflare) giữ khóa trong phần bí mật, nhập bằng lệnh npx wrangler secret put. Không đổi được trong ứng dụng.</p>
+      )}
+      {editable && (
+        <>
+          <p className="muted small">Khóa được lưu trên máy chủ, ứng dụng không bao giờ hiện lại khóa. Ô khóa để trống nghĩa là giữ khóa cũ.</p>
+          {secret('serper_key', 'Khóa Serper (Google)', p.google)}
+          {secret('dataforseo_login', 'DataForSEO: tên đăng nhập API', p.bing)}
+          {secret('dataforseo_password', 'DataForSEO: mật khẩu API', p.bing)}
+          {secret('kingofapi_key', 'Khóa KingOfAPI', !!llm?.configured)}
+          {plain('kingofapi_base', 'Địa chỉ KingOfAPI')}
+          {plain('model_confirm', 'Model xác nhận câu viết lại và nhận xét văn phong')}
+          {plain('model_ocr', 'Model đọc ảnh PDF chụp')}
+          {plain('model_query', 'Model chọn cụm tìm kiếm (trống thì dùng model xác nhận)')}
+          <datalist id="admin-models">{models?.map((m) => <option key={m} value={m} />)}</datalist>
+          <button className="primary" onClick={save}>
+            Lưu khóa
+          </button>
+        </>
+      )}
+      {llm?.configured && (
         <button className="secondary" onClick={() => api.models().then((r) => setModels(r.models)).catch((e) => setErr(e.message))}>
-          Xem danh sách mã model
+          Lấy danh sách mã model
         </button>
       )}
       {err && <div className="error">{err}</div>}
-      {models && <pre className="small">{models.join('\n')}</pre>}
+      {msg && <div className="ok">{msg}</div>}
+      {models && <p className="muted small">Có {models.length} model{editable ? ', gõ vào ô model để chọn' : ''}: {models.slice(0, 40).join(', ')}{models.length > 40 ? '…' : ''}</p>}
     </div>
   );
 }

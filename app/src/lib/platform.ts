@@ -11,6 +11,10 @@ interface DesktopBridge {
   fetchUrl(url: string): Promise<{ ok: boolean; status: number; contentType: string; finalUrl: string; bytes?: Uint8Array; error?: string }>;
   openExternal(url: string): void;
   saveFile(name: string, data: Uint8Array): Promise<string | null>;
+  apiCall(req: { url: string; method?: string; headers?: Record<string, string>; body?: string }): Promise<{ status: number; body: string; error?: string }>;
+  keysSave(json: string): Promise<boolean>;
+  keysLoad(): Promise<string | null>;
+  keysClear(): Promise<boolean>;
 }
 
 declare global {

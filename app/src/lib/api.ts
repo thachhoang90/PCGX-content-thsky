@@ -1,4 +1,4 @@
-/** Gọi máy chủ Cloudflare Worker. */
+/** Gọi máy chủ: bản PHP trên hosting (StableHost) hoặc bản Cloudflare Worker, cùng giao tiếp. */
 import type { SearchHit } from '@qdv/core';
 
 export interface PublicUser {
@@ -21,6 +21,23 @@ export interface MeResponse {
   providers: { mock: boolean; google: boolean; bing: boolean };
   llm: { configured: boolean; confirm: boolean; ocr: boolean; query?: boolean };
   serverVersion: string;
+}
+
+export type KeyName =
+  | 'serper_key'
+  | 'dataforseo_login'
+  | 'dataforseo_password'
+  | 'kingofapi_key'
+  | 'kingofapi_base'
+  | 'model_confirm'
+  | 'model_ocr'
+  | 'model_query';
+
+export interface KeysInfo {
+  providers: MeResponse['providers'];
+  llm: MeResponse['llm'];
+  /** Chỉ máy chủ PHP trả về: tên model và địa chỉ KingOfAPI (không phải khóa bí mật) */
+  models?: Partial<Record<KeyName, string>>;
 }
 
 export class ApiError extends Error {
@@ -49,7 +66,8 @@ export class Api {
         ...init,
         headers: {
           ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          // Gửi thêm X-QDV-Token vì một số hosting chia sẻ bỏ tiêu đề Authorization
+          ...(this.token ? { Authorization: `Bearer ${this.token}`, 'X-QDV-Token': this.token } : {}),
           ...(init.headers || {}),
         },
       });
@@ -91,7 +109,7 @@ export class Api {
   async fetchRaw(url: string, signal?: AbortSignal): Promise<{ bytes: Uint8Array; contentType: string; finalUrl: string } | null> {
     const res = await fetch(this.baseUrl + '/fetch', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}`, 'X-QDV-Token': this.token || '' },
       body: JSON.stringify({ url }),
       signal,
     });
@@ -115,6 +133,12 @@ export class Api {
     return this.call<{ review: string }>('/llm/style', { method: 'POST', body: JSON.stringify({ text }) });
   }
   // quản trị
+  keysInfo() {
+    return this.call<KeysInfo>('/admin/keys');
+  }
+  putKeys(keys: Partial<Record<KeyName, string>>) {
+    return this.call<KeysInfo>('/admin/keys', { method: 'PUT', body: JSON.stringify(keys) });
+  }
   models() {
     return this.call<{ models: string[] }>('/admin/models');
   }

@@ -361,7 +361,9 @@ export function ScanScreen({ session, onDone }: { session: Session; onDone: (r: 
             )}
             {!session.demo && me && (
               <div className="small">
-                Hạn mức tháng {me.usage.month}: {remaining === null ? `không giới hạn, đã dùng ${me.usage.used} lượt` : `còn ${remaining}/${me.user.monthlyQuota} lượt`}
+                {session.direct
+                  ? `Tháng ${me.usage.month} đã dùng ${me.usage.used} lượt trên máy này, tính vào tài khoản dịch vụ của anh`
+                  : `Hạn mức tháng ${me.usage.month}: ${remaining === null ? `không giới hạn, đã dùng ${me.usage.used} lượt` : `còn ${remaining}/${me.user.monthlyQuota} lượt`}`}
               </div>
             )}
           </div>

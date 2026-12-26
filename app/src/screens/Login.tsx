@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Api } from '../lib/api';
 import { defaultServer, demoSession, saveServer, storeSession, type Session } from '../lib/session';
+import { DirectKeysForm } from '../components/DirectKeysForm';
 
 export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const [server, setServer] = useState(defaultServer());
@@ -9,6 +10,7 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [direct, setDirect] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +35,26 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
     }
   };
 
+  if (direct) {
+    return (
+      <div className="center">
+        <div className="card login">
+          <h1>Chạy thử bằng khóa riêng</h1>
+          <DirectKeysForm
+            submitLabel="Bắt đầu dùng"
+            onReady={async (api) => {
+              storeSession(api);
+              onLogin({ demo: false, direct: true, api, me: await api.me() });
+            }}
+          />
+          <button type="button" className="link small" onClick={() => setDirect(false)}>
+            Quay lại đăng nhập
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="center">
       <form className="card login" onSubmit={submit}>
@@ -49,7 +71,7 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
         {showServer ? (
           <label>
             Địa chỉ máy chủ
-            <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://quet-dao-van.ten-cua-anh.workers.dev" />
+            <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://ten-mien-cua-anh/qdv-api" />
           </label>
         ) : (
           <button type="button" className="link small" onClick={() => setShowServer(true)}>
@@ -66,6 +88,10 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
           Dùng thử với dữ liệu mẫu
         </button>
         <p className="muted small">Dùng thử không tìm trên mạng: chỉ so với vài trang mẫu có sẵn trong ứng dụng.</p>
+        <button type="button" className="secondary" onClick={() => setDirect(true)}>
+          Chạy thử quét thật bằng khóa riêng
+        </button>
+        <p className="muted small">Chưa có máy chủ: nhập khóa Serper hoặc DataForSEO của anh để quét thật trên Google, Bing.</p>
       </form>
     </div>
   );
