@@ -375,3 +375,18 @@ describe('tín hiệu văn phong (phát hiện AI)', () => {
     expect(c.threshold).toBeGreaterThan(0.35);
   });
 });
+
+describe('chọn cụm truy vấn bằng mô hình', () => {
+  it('dùng cụm mô hình chọn nếu chép đúng từ câu, bỏ qua nếu bịa', async () => {
+    const web = createMockWeb(CORPUS);
+    const r = await scanWeb(DOC_VERBATIM_A, {
+      mode: 'standard',
+      engines: { google: true, bing: false },
+      search: web.search,
+      fetchPage: web.fetchPage,
+      refineQueries: async (sents) => sents.map((_, i) => (i === 0 ? 'giai đoạn nguy hiểm nhất thường rơi vào ngày thứ ba' : 'cụm này không có trong câu nào cả')),
+    });
+    expect(r.stats.queriesRefined).toBeLessThanOrEqual(1);
+    expect(r.percent).toBeGreaterThan(95);
+  });
+});

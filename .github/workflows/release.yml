@@ -1,4 +1,5 @@
 # Tự tạo bản phát hành trên Releases khi số phiên bản trong app/package.json đổi.
+# latest.yml được tải lên cùng bộ cài để bản Windows tự cập nhật.
 # Bộ cài .exe chưa ký số: Windows SmartScreen sẽ cảnh báo lần đầu (bấm "More info" > "Run anyway").
 name: Phát hành bản Windows
 on:
@@ -43,4 +44,4 @@ jobs:
         shell: bash
         run: |
           V="${{ needs.check.outputs.version }}"
-          gh release create "v$V" app/release/QuetDaoVan-Setup-$V.exe --repo "$GITHUB_REPOSITORY" --title "Quét đạo văn $V" --notes "Bộ cài Windows phiên bản $V (chưa ký số)."
+          gh release create "v$V" app/release/QuetDaoVan-Setup-$V.exe app/release/QuetDaoVan-Setup-$V.exe.blockmap app/release/latest.yml --repo "$GITHUB_REPOSITORY" --title "Quét đạo văn $V" --notes "Bộ cài Windows phiên bản $V (chưa ký số)."

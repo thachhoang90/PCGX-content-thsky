@@ -6,18 +6,34 @@ export interface SentenceLm {
 }
 
 let worker: Worker | null = null;
-let ready: Promise<void> | null = null;
 let nextId = 1;
 
 function base() {
   return new URL('./', location.href).href;
 }
 
+const loaded = new Map<string, Promise<void>>();
+
+function ensureWorker() {
+  if (!worker) worker = new Worker(new URL('../workers/lm.worker.ts', import.meta.url), { type: 'module' });
+  return worker;
+}
+
+/** Tải mô hình so nghĩa câu (khoảng 118 MB lần đầu). */
+export function loadEmbedModel(onProgress: (loaded: number, total: number) => void): Promise<void> {
+  return loadKind('load-embed', onProgress);
+}
+
 export function loadModel(onProgress: (loaded: number, total: number) => void): Promise<void> {
-  if (ready) return ready;
-  worker = new Worker(new URL('../workers/lm.worker.ts', import.meta.url), { type: 'module' });
+  return loadKind('load', onProgress);
+}
+
+function loadKind(kind: 'load' | 'load-embed', onProgress: (loaded: number, total: number) => void): Promise<void> {
+  const prev = loaded.get(kind);
+  if (prev) return prev;
+  ensureWorker();
   const files = new Map<string, [number, number]>();
-  ready = new Promise((resolve, reject) => {
+  const p = new Promise<void>((resolve, reject) => {
     const onMsg = (e: MessageEvent) => {
       const m = e.data;
       if (m.type === 'progress') {
@@ -34,16 +50,15 @@ export function loadModel(onProgress: (loaded: number, total: number) => void): 
         resolve();
       } else if (m.type === 'error') {
         worker!.removeEventListener('message', onMsg);
-        ready = null;
-        worker!.terminate();
-        worker = null;
+        loaded.delete(kind);
         reject(new Error(m.message));
       }
     };
     worker!.addEventListener('message', onMsg);
-    worker!.postMessage({ type: 'load', base: base() });
+    worker!.postMessage({ type: kind, base: base() });
   });
-  return ready;
+  loaded.set(kind, p);
+  return p;
 }
 
 export function scoreSentences(sentences: string[], onProgress: (done: number, total: number) => void): Promise<SentenceLm[]> {
@@ -65,3 +80,25 @@ export function scoreSentences(sentences: string[], onProgress: (done: number, t
     worker!.postMessage({ type: 'score', id, sentences });
   });
 }
+
+/** Vectơ nghĩa (đã chuẩn hóa) của các câu. */
+export function embed(texts: string[]): Promise<number[][]> {
+  if (!worker) return Promise.reject(new Error('Mô hình chưa được tải'));
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    const onMsg = (e: MessageEvent) => {
+      const m = e.data;
+      if (m.type === 'result' && m.id === id) {
+        worker!.removeEventListener('message', onMsg);
+        resolve(m.results);
+      } else if (m.type === 'error') {
+        worker!.removeEventListener('message', onMsg);
+        reject(new Error(m.message));
+      }
+    };
+    worker!.addEventListener('message', onMsg);
+    worker!.postMessage({ type: 'embed', id, texts });
+  });
+}
+
+export const dot = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * b[i], 0);

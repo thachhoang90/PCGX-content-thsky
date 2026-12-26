@@ -10,6 +10,7 @@ MAX_BATCH = "10"
 # Mô hình chữ qua KingOfAPI (tùy chọn). Mã model xem ở mục Quản trị > Khóa API > Danh sách model.
 MODEL_CONFIRM = ""
 MODEL_OCR = ""
+MODEL_QUERY = ""
 PRICE_LLM_IN = "0.06"
 PRICE_LLM_OUT = "0.3"
 

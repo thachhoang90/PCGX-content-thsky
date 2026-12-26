@@ -47,7 +47,7 @@ Mã: `packages/core/src`. Kiểm thử: `packages/core/test/core.test.ts` (chạ
 - Độ giống: cosine của vectơ gồm âm tiết mang nội dung và cặp âm tiết liền nhau. Chạy hoàn toàn trên máy, không tốn tiền.
 - Từ 0,55 trở lên: đánh dấu diễn đạt lại (gạch sóng trên màn kết quả, tính riêng vào tỷ lệ "diễn đạt lại"). Từ 0,40 đến 0,55: vùng xám, chỉ tính khi mô hình chữ qua KingOfAPI xác nhận cùng ý. Không bật KingOfAPI thì vùng xám không được tính.
 - Ngưỡng hiệu chỉnh trên bộ mẫu nhỏ: 8 câu viết lại cho độ giống 0,47 đến 0,81; 6 câu cùng chủ đề nhưng khác ý tối đa 0,37. [CẦN KIỂM CHỨNG trên bộ mẫu lớn]
-- Khác kế hoạch v2: kế hoạch dự định dùng embedding đa ngôn ngữ chạy trên máy (mô hình vài trăm MB). Bản này dùng độ giống từ vựng vì môi trường phát triển không tải được mô hình để thử. Độ giống từ vựng không bắt được câu viết lại bằng từ ngữ khác hẳn; hàm chấm điểm đã tách riêng để cắm embedding sau.
+- Từ bản 0.3.0: tùy chọn so nghĩa câu ở vùng xám bằng mô hình paraphrase-multilingual-MiniLM-L12-v2 chạy trên máy (khoảng 118 MB, tải lần đầu). Độ giống nghĩa từ 0,80: tính là viết lại; 0,65 đến 0,80: hỏi lại mô hình AI qua KingOfAPI nếu có. [CẦN KIỂM CHỨNG ngưỡng]. Mô hình chỉ dùng cho câu đã qua lọc từ vựng (từ 0,40), nên câu viết lại bằng từ ngữ khác hẳn vẫn chưa bắt được.
 - Câu chỉ được so với trang đã tải. Đoạn viết lại từ trang không xuất hiện trong kết quả tìm kiếm của bất kỳ câu nào sẽ không được phát hiện.
 
 ## Mô hình chữ qua KingOfAPI
@@ -57,14 +57,16 @@ Mã: `packages/core/src`. Kiểm thử: `packages/core/test/core.test.ts` (chạ
 - Đọc PDF chụp: trang không có lớp chữ được vẽ thành ảnh JPEG trên máy rồi gửi mô hình chép lại. Ứng dụng nhắc người dùng xem lại vì mô hình có thể đọc sai hoặc tự thêm chữ.
 - Ô "Tài liệu nội bộ" trên màn quét chặn mọi việc gửi nội dung qua mô hình chữ.
 - Mã model của KingOfAPI lấy bằng GET /v1/models (mục Quản trị > Khóa API > Xem danh sách mã model) rồi ghi vào MODEL_CONFIRM, MODEL_OCR trong worker/wrangler.toml.
-- Chưa làm: chọn cụm truy vấn bằng mô hình (kế hoạch muốn so với cách chấm điểm, cần bộ mẫu thật và khóa); tìm web qua công cụ của Claude trên KingOfAPI.
+- Chọn cụm truy vấn bằng mô hình (từ 0.3.0, thử nghiệm, mặc định tắt): câu đại diện mỗi khối được gửi qua KingOfAPI (MODEL_QUERY, trống thì dùng MODEL_CONFIRM); mô hình phải chép nguyên văn cụm 6 đến 14 âm tiết từ câu, nếu không khớp thì dùng cách chấm điểm thường. Chưa so được hai cách vì cần khóa và bộ mẫu thật.
+- Chưa làm: tìm web qua công cụ của Claude trên KingOfAPI (kế hoạch chỉ ghi là dự phòng, cần khóa để thử).
 
 ## Kho nội bộ và so nhiều tệp (`local.ts`, giai đoạn 6)
 
 - Kho tài liệu nội bộ lưu trên từng máy (IndexedDB). Mỗi tài liệu được lưu dấu vân tay winnowing (cụm 5 âm tiết, cửa sổ 4). Khi quét, chỉ tài liệu có từ 2 dấu vân tay chung trở lên mới được so chi tiết.
 - Nguồn từ kho được gộp vào báo cáo cùng nguồn web, ghi là "Kho tài liệu nội bộ".
 - So nhiều tệp: so từng cặp, báo phần của tệp A trùng tệp B và ngược lại.
-- Chưa làm: tự cập nhật ứng dụng (kho GitHub riêng tư cần token để tải bản mới, không nên nhúng vào bộ cài), ký số bộ cài.
+- Tự cập nhật (từ 0.3.0): bản Windows đọc latest.yml trên Releases của kho công khai, tải bản mới ở nền rồi hỏi khởi động lại. Bản 0.2.1 trở về trước chưa có tính năng này, cần cài tay bản 0.3.0 một lần.
+- Chưa làm: ký số bộ cài (cần chứng thư ký mã do anh mua; khi có, thêm vào biến bí mật của GitHub là xong).
 
 ## Phát hiện nội dung AI (`ai.ts`, `app/src/workers/lm.worker.ts`, giai đoạn 5)
 
@@ -80,7 +82,7 @@ Chưa kiểm chứng: môi trường phát triển không tải được mô hì
 
 ## Đã kiểm thử
 
-Bộ mẫu trong `packages/core/src/demo.ts`: 5 trang giả lập (văn bản tự soạn về sức khỏe trẻ em), các tài liệu thử: chép nguyên văn, trộn nhiều nguồn có sửa từ, Unicode tổ hợp, trích dẫn và tài liệu tham khảo, nguồn chỉ có trên Bing, trang chặn tải, văn bản tự viết. 31 bài kiểm thử đạt, gồm: chép nguyên văn ra trên 95% với tối đa 2 lượt tìm; văn bản tự viết ra 0%; danh sách loại trừ; dừng khi hết hạn mức; tính lại khi bỏ qua nguồn.
+Bộ mẫu trong `packages/core/src/demo.ts`: 5 trang giả lập (văn bản tự soạn về sức khỏe trẻ em), các tài liệu thử: chép nguyên văn, trộn nhiều nguồn có sửa từ, Unicode tổ hợp, trích dẫn và tài liệu tham khảo, nguồn chỉ có trên Bing, trang chặn tải, văn bản tự viết. 32 bài kiểm thử đạt, gồm: chép nguyên văn ra trên 95% với tối đa 2 lượt tìm; văn bản tự viết ra 0%; danh sách loại trừ; dừng khi hết hạn mức; tính lại khi bỏ qua nguồn.
 
 ## Chưa kiểm chứng (cần chạy với khóa thật)
 

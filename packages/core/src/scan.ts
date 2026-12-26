@@ -10,6 +10,7 @@ import {
   buildBlocks,
   keywordQueryText,
   makeQuery,
+  queryText,
   scoreSentences,
   tokenWeights,
   type Block,
@@ -71,6 +72,11 @@ export interface ScanOptions {
   paraphrase?: boolean;
   /** Hỏi lại mô hình chữ cho cặp câu ở vùng xám; trả về true nếu cùng ý. Không truyền thì bỏ qua vùng xám. */
   confirmParaphrase?: (pairs: Array<{ a: string; b: string }>, signal?: AbortSignal) => Promise<boolean[]>;
+  /**
+   * Nhờ mô hình chữ chọn cụm truy vấn đặc trưng cho câu đại diện của mỗi khối (thử nghiệm).
+   * Trả về cụm chép nguyên văn từ câu, hoặc null. Cụm không khớp nguyên văn thì giữ cách chấm điểm thường.
+   */
+  refineQueries?: (sentences: string[], signal?: AbortSignal) => Promise<Array<string | null>>;
 }
 
 export interface ScanStats {
@@ -87,6 +93,7 @@ export interface ScanStats {
   paraphraseFound: number;
   paraphraseGray: number;
   paraphraseConfirmed: number;
+  queriesRefined?: number;
 }
 
 export interface ScanReport {
@@ -362,6 +369,28 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
 
   // Lượt 1: mỗi khối một câu điểm cao nhất, tìm trên Google
   const primary: Query[] = blocks.filter((b) => b.ranked.length).map((b) => makeQuery(doc, scores[b.ranked[0]], b.index));
+  if (opts.refineQueries && primary.length) {
+    try {
+      const picks = await opts.refineQueries(
+        primary.map((q) => doc.text.slice(doc.sentences[q.sentence].s, doc.sentences[q.sentence].e)),
+        opts.signal,
+      );
+      let n = 0;
+      primary.forEach((q, i) => {
+        const w = locatePhrase(doc, q.sentence, picks[i]);
+        if (w) {
+          q.t0 = w[0];
+          q.t1 = w[1];
+          q.text = queryText(doc, w[0], w[1], true);
+          n++;
+        }
+      });
+      stats.queriesRefined = n;
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') throw e;
+      warnings.push('Không nhờ được mô hình chọn cụm truy vấn, dùng cách chấm điểm thường: ' + (e as Error).message);
+    }
+  }
   if (opts.engines.google) await runQueries(primary, 'google');
 
   // Lượt 2a: khối có nguồn nhưng chưa phủ hết thì tìm thêm câu lân cận
@@ -530,3 +559,18 @@ export function recomputeReport(report: ScanReport, ignored: ReadonlySet<number>
 }
 
 export type { Block };
+
+/** Tìm cụm (chép từ câu) trong câu theo khóa âm tiết; trả về khoảng âm tiết nếu dài 6 đến 14 âm tiết. */
+export function locatePhrase(doc: PreparedDoc, sentence: number, phrase: string | null | undefined): [number, number] | null {
+  if (!phrase) return null;
+  const pk = tokenize(cleanText(phrase.replace(/["“”]/g, ''))).key;
+  if (pk.length < 6 || pk.length > 14) return null;
+  const s = doc.sentences[sentence];
+  const keys = doc.tokens.key;
+  for (let a = s.t0; a + pk.length <= s.t1; a++) {
+    let ok = true;
+    for (let k = 0; k < pk.length; k++) if (keys[a + k] !== pk[k]) { ok = false; break; }
+    if (ok) return [a, a + pk.length];
+  }
+  return null;
+}

@@ -19,7 +19,7 @@ export interface MeResponse {
   usage: { month: string; used: number; remaining: number | null };
   exclusions: string[];
   providers: { mock: boolean; google: boolean; bing: boolean };
-  llm: { configured: boolean; confirm: boolean; ocr: boolean };
+  llm: { configured: boolean; confirm: boolean; ocr: boolean; query?: boolean };
   serverVersion: string;
 }
 
@@ -107,6 +107,9 @@ export class Api {
   }
   ocr(image: string) {
     return this.call<{ text: string }>('/llm/ocr', { method: 'POST', body: JSON.stringify({ image }) });
+  }
+  pickQueries(sentences: string[], scanId: string, signal?: AbortSignal) {
+    return this.call<{ picks: Array<string | null> }>('/llm/queries', { method: 'POST', body: JSON.stringify({ sentences, scanId }), signal });
   }
   styleReview(text: string) {
     return this.call<{ review: string }>('/llm/style', { method: 'POST', body: JSON.stringify({ text }) });

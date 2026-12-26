@@ -84,4 +84,10 @@ export const DOC_BING_ONLY = `${ORIGINAL_PARAGRAPH}
 Khi tắm cho trẻ vào mùa đông, cha mẹ cần chuẩn bị sẵn nước ấm, khăn và quần áo, tắm nhanh trong phòng kín gió và lau khô người trẻ ngay sau khi tắm. Không nên ủ trẻ quá nhiều lớp chăn vì có thể khiến trẻ ra mồ hôi, nhiễm lạnh ngược hoặc tăng nguy cơ đột tử.`;
 
 /** Văn bản mẫu cho chế độ dùng thử trong ứng dụng. */
-export const DEMO_DOCUMENT = [DOC_VERBATIM_A, DOC_MIXED, DOC_BING_ONLY].join('\n\n');
+export const DEMO_DOCUMENT = [
+  DOC_VERBATIM_A,
+  DOC_MIXED,
+  DOC_BING_ONLY,
+  // câu viết lại từ trang A, để thử phần bắt đoạn diễn đạt lại
+  'Không nên tự cho trẻ uống aspirin hoặc ibuprofen để hạ sốt bởi những thuốc này có thể làm tăng nguy cơ chảy máu.',
+].join('\n\n');

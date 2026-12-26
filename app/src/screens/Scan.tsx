@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { repo } from '../lib/repo';
+import { dot, embed, loadEmbedModel } from '../lib/lm';
 import { DEMO_DOCUMENT, compareWithRepository, estimateQueries, mergeSources, prepare, scanWeb, type ScanMode, type ScanProgress, type ScanReport } from '@qdv/core';
 import { extractFile, pdfPagesToImages, type ExtractedFile } from '../lib/extract';
 import { scanBackends, type Session } from '../lib/session';
@@ -34,6 +35,8 @@ export function ScanScreen({ session, onDone }: { session: Session; onDone: (r: 
   const [internal, setInternal] = useState(false);
   const [paraphrase, setParaphrase] = useState(true);
   const [llmConfirm, setLlmConfirm] = useState(true);
+  const [aiQueries, setAiQueries] = useState(false);
+  const [localSem, setLocalSem] = useState(() => localStorage.getItem('qdv.localSem') === '1');
   const [pdfFile, setPdfFile] = useState<ExtractedFile | null>(null);
   const [ocrMsg, setOcrMsg] = useState('');
   const [repoCount, setRepoCount] = useState(0);
@@ -105,6 +108,25 @@ export function ScanScreen({ session, onDone }: { session: Session; onDone: (r: 
     const scanId = crypto.randomUUID();
     const b = scanBackends(session, mode, scanId);
     setProgress({ phase: 'prepare', queriesDone: 0, queriesPlanned: 0, google: 0, bing: 0, pagesFetched: 0, sourcesFound: 0, coveredPercent: 0 });
+    const useLlm = !!(llmConfirm && !internal && llm?.confirm && session.api);
+    // Câu nghi viết lại (vùng xám): so nghĩa bằng mô hình trên máy trước, phần còn lưỡng lự mới hỏi mô hình AI qua máy chủ.
+    // Ngưỡng 0,80 và 0,65 là phỏng đoán ban đầu [CẦN KIỂM CHỨNG].
+    const confirmPairs = async (pairs: Array<{ a: string; b: string }>, signal?: AbortSignal) => {
+      let res = pairs.map(() => false);
+      let ask = pairs.map((_, i) => i);
+      if (localSem) {
+        await loadEmbedModel(() => undefined);
+        const v = await embed(pairs.flatMap((p) => [p.a, p.b]));
+        const sims = pairs.map((_, i) => dot(v[2 * i], v[2 * i + 1]));
+        res = sims.map((x) => x >= 0.8);
+        ask = sims.flatMap((x, i) => (x >= 0.65 && x < 0.8 ? [i] : []));
+      }
+      if (useLlm && ask.length) {
+        const r = await session.api!.confirmParaphrase(ask.map((i) => pairs[i]), scanId, signal);
+        ask.forEach((i, j) => (res[i] = !!r.same[j]));
+      }
+      return res;
+    };
     try {
       const report = await scanWeb(doc, {
         mode,
@@ -119,9 +141,14 @@ export function ScanScreen({ session, onDone }: { session: Session; onDone: (r: 
         onProgress: setProgress,
         signal: ctrl.signal,
         paraphrase,
-        confirmParaphrase:
-          paraphrase && llmConfirm && !internal && llm?.confirm && session.api
-            ? async (pairs, signal) => (await session.api!.confirmParaphrase(pairs, scanId, signal)).same
+        confirmParaphrase: paraphrase && (localSem || useLlm) ? confirmPairs : undefined,
+        refineQueries:
+          aiQueries && !internal && llm?.query && session.api
+            ? async (sents, signal) => {
+                const out: Array<string | null> = [];
+                for (let i = 0; i < sents.length; i += 30) out.push(...(await session.api!.pickQueries(sents.slice(i, i + 30), scanId, signal)).picks);
+                return out;
+              }
             : undefined,
       });
       let final = report;
@@ -293,12 +320,30 @@ export function ScanScreen({ session, onDone }: { session: Session; onDone: (r: 
           <label className="check">
             <input type="checkbox" checked={paraphrase} onChange={(e) => setParaphrase(e.target.checked)} /> Bắt câu diễn đạt lại trong các trang nguồn đã tải
           </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={localSem}
+              disabled={!paraphrase}
+              onChange={(e) => (setLocalSem(e.target.checked), localStorage.setItem('qdv.localSem', e.target.checked ? '1' : '0'))}
+            />{' '}
+            So nghĩa câu nghi ngờ bằng mô hình trên máy (lần đầu tải khoảng 118 MB)
+          </label>
           {!session.demo && llm?.confirm && (
             <label className={'check' + (internal ? ' disabled' : '')}>
               <input type="checkbox" checked={llmConfirm && !internal} disabled={internal || !paraphrase} onChange={(e) => setLlmConfirm(e.target.checked)} /> Hỏi lại mô hình AI với câu nghi ngờ
             </label>
           )}
         </div>
+        {!session.demo && llm?.query && (
+          <div className="row wrap">
+            <label className={'check' + (internal ? ' disabled' : '')}>
+              <input type="checkbox" checked={aiQueries && !internal} disabled={internal} onChange={(e) => setAiQueries(e.target.checked)} /> Nhờ mô hình AI chọn cụm tìm kiếm (thử
+              nghiệm)
+            </label>
+            <span className="muted small">Câu đại diện mỗi khối được gửi qua KingOfAPI.</span>
+          </div>
+        )}
         <div className="row wrap">
           <label className="check">
             <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Tài liệu nội bộ: không gửi nội dung qua mô hình AI bên ngoài

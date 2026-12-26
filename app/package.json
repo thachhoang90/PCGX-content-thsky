@@ -1,6 +1,6 @@
 {
   "name": "@qdv/app",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Quét đạo văn: giao diện dùng chung cho bản Windows và bản web",
   "author": "Hoàng Ngọc Thạch",
@@ -26,6 +26,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "45.8.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "pdfjs-dist": "^6.5.438",
@@ -58,6 +59,14 @@
       "perMachine": false,
       "shortcutName": "Quét đạo văn",
       "uninstallDisplayName": "Quét đạo văn"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "thachhoang90",
+        "repo": "PCGX-content-thsky",
+        "releaseType": "release"
+      }
+    ]
   }
 }

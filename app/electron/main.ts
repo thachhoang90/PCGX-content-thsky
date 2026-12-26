@@ -7,6 +7,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'elect
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { autoUpdater } from 'electron-updater';
 
 const DIST = path.join(__dirname, '..', 'dist');
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -140,11 +141,35 @@ app.whenReady().then(() => {
     shell.showItemInFolder(r.filePath);
     return r.filePath;
   });
-  createWindow();
+  setupAutoUpdate(createWindow());
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+/**
+ * Tự cập nhật từ mục Releases của kho GitHub công khai (đọc latest.yml do quy trình phát hành tải lên).
+ * Tải bản mới ở nền, hỏi người dùng khởi động lại. Bộ cài chưa ký số nên không kiểm chữ ký.
+ */
+function setupAutoUpdate(win: BrowserWindow) {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-downloaded', async (info) => {
+    const r = await dialog.showMessageBox(win, {
+      type: 'info',
+      buttons: ['Khởi động lại để cập nhật', 'Để sau'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'Có bản mới',
+      message: `Đã tải xong bản ${info.version}.`,
+      detail: 'Nếu chọn Để sau, bản mới sẽ được cài khi anh đóng ứng dụng.',
+    });
+    if (r.response === 0) autoUpdater.quitAndInstall();
+  });
+  autoUpdater.on('error', (e) => console.error('Cập nhật lỗi:', e?.message));
+  autoUpdater.checkForUpdates().catch(() => undefined);
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

@@ -10,6 +10,8 @@ export interface LlmEnv {
   MODEL_CONFIRM?: string;
   /** Model nhận ảnh, ví dụ Claude Sonnet 5.5 */
   MODEL_OCR?: string;
+  /** Model rẻ chọn cụm truy vấn, ví dụ GPT 6 Luna hoặc GLM 5.3 Flash; trống thì dùng MODEL_CONFIRM */
+  MODEL_QUERY?: string;
   PRICE_LLM_IN?: string; // USD / 1 triệu token
   PRICE_LLM_OUT?: string;
 }
@@ -26,7 +28,12 @@ export class LlmError extends Error {
 const base = (env: LlmEnv) => (env.KINGOFAPI_BASE || 'https://kingofapi.store/v1').replace(/\/+$/, '');
 
 export function llmStatus(env: LlmEnv) {
-  return { configured: Boolean(env.KINGOFAPI_KEY), confirm: Boolean(env.KINGOFAPI_KEY && env.MODEL_CONFIRM), ocr: Boolean(env.KINGOFAPI_KEY && env.MODEL_OCR) };
+  return {
+    configured: Boolean(env.KINGOFAPI_KEY),
+    confirm: Boolean(env.KINGOFAPI_KEY && env.MODEL_CONFIRM),
+    ocr: Boolean(env.KINGOFAPI_KEY && env.MODEL_OCR),
+    query: Boolean(env.KINGOFAPI_KEY && (env.MODEL_QUERY || env.MODEL_CONFIRM)),
+  };
 }
 
 interface ChatResult {
@@ -124,4 +131,30 @@ export async function styleReview(env: LlmEnv, text: string) {
     ],
     500,
   );
+}
+
+/** Chọn cụm 8 đến 12 âm tiết đặc trưng nhất trong mỗi câu, chép nguyên văn. */
+export async function pickQueries(env: LlmEnv, sentences: string[]) {
+  const list = sentences.map((t, i) => `${i + 1}. ${t.slice(0, 500)}`).join('\n');
+  const r = await chat(
+    env,
+    env.MODEL_QUERY || env.MODEL_CONFIRM,
+    [
+      {
+        role: 'system',
+        content:
+          'Bạn giúp tìm nguồn gốc văn bản tiếng Việt trên Google. Với mỗi câu, chép NGUYÊN VĂN một cụm 8 đến 12 chữ liên tiếp trong câu, đặc trưng nhất (ít gặp ở trang khác: có thuật ngữ, số liệu, tên riêng, cách diễn đạt riêng), tránh cụm khuôn mẫu phổ biến. Không sửa chữ, không thêm dấu câu. Chỉ trả về một mảng JSON các chuỗi, đúng thứ tự câu.',
+      },
+      { role: 'user', content: list },
+    ],
+    60 + sentences.length * 40,
+  );
+  const m = r.text.match(/\[[\s\S]*\]/);
+  let arr: unknown[] = [];
+  try {
+    arr = m ? (JSON.parse(m[0]) as unknown[]) : [];
+  } catch {
+    arr = [];
+  }
+  return { picks: sentences.map((_, i) => (typeof arr[i] === 'string' ? (arr[i] as string) : null)), ...r };
 }

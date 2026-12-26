@@ -6,17 +6,27 @@
  * Tỷ lệ loss/entropy thấp nghĩa là văn bản đi đúng hướng mô hình đoán, dấu hiệu thường gặp ở văn AI.
  * Cách này giống Binoculars nhưng dùng một mô hình thay vì hai. [CẦN KIỂM CHỨNG với tiếng Việt]
  */
-import { AutoModelForCausalLM, AutoTokenizer, env, type PreTrainedModel, type PreTrainedTokenizer } from '@huggingface/transformers';
+import { AutoModelForCausalLM, AutoTokenizer, env, pipeline, type FeatureExtractionPipeline, type PreTrainedModel, type PreTrainedTokenizer } from '@huggingface/transformers';
 
 export const MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
+/** Mô hình so nghĩa câu đa ngôn ngữ (có tiếng Việt), bản lượng tử 8 bit khoảng 118 MB. */
+export const EMBED_ID = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
 const MAX_TOKENS = 96;
 
 let tokenizer: PreTrainedTokenizer | null = null;
 let model: PreTrainedModel | null = null;
+let embedder: FeatureExtractionPipeline | null = null;
+let isSetup = false;
 
-type Msg = { type: 'load'; base: string } | { type: 'score'; id: number; sentences: string[] };
+type Msg =
+  | { type: 'load'; base: string }
+  | { type: 'score'; id: number; sentences: string[] }
+  | { type: 'load-embed'; base: string }
+  | { type: 'embed'; id: number; texts: string[] };
 
 function setup(base: string) {
+  if (isSetup) return;
+  isSetup = true;
   env.allowLocalModels = false;
   env.useBrowserCache = true;
   (env as unknown as { useWasmCache?: boolean }).useWasmCache = false;
@@ -36,6 +46,15 @@ async function load(base: string) {
   };
   tokenizer = await AutoTokenizer.from_pretrained(MODEL_ID, { progress_callback: progress });
   model = await AutoModelForCausalLM.from_pretrained(MODEL_ID, { dtype: 'q8', device: 'wasm', progress_callback: progress });
+}
+
+async function loadEmbed(base: string) {
+  if (embedder) return;
+  setup(base);
+  const progress = (p: { status?: string; file?: string; loaded?: number; total?: number }) => {
+    if (p.status === 'progress' && p.total) postMessage({ type: 'progress', file: p.file, loaded: p.loaded, total: p.total });
+  };
+  embedder = (await pipeline('feature-extraction', EMBED_ID, { dtype: 'q8', device: 'wasm', progress_callback: progress })) as FeatureExtractionPipeline;
 }
 
 async function scoreSentence(text: string) {
@@ -74,6 +93,15 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
     if (m.type === 'load') {
       await load(m.base);
       postMessage({ type: 'ready' });
+    } else if (m.type === 'load-embed') {
+      await loadEmbed(m.base);
+      postMessage({ type: 'ready' });
+    } else if (m.type === 'embed') {
+      const out = await embedder!(m.texts.map((t) => t.slice(0, 1000)), { pooling: 'mean', normalize: true });
+      const dim = out.dims[1];
+      const data = out.data as Float32Array;
+      const vecs = m.texts.map((_, i) => Array.from(data.subarray(i * dim, (i + 1) * dim)));
+      postMessage({ type: 'result', id: m.id, results: vecs });
     } else if (m.type === 'score') {
       const res = [];
       for (let i = 0; i < m.sentences.length; i++) {

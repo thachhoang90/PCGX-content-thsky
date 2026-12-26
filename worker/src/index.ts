@@ -6,7 +6,7 @@
  */
 import { PBKDF2_ITER, hashPassword, sha256Hex, signSession, timingSafeEqual, verifySession } from './crypto';
 import { ProviderError, providerFor, providerStatus, type ProviderEnv, type SearchHit } from './providers';
-import { LlmError, confirmPairs, listModels, llmStatus, ocrImage, styleReview, type LlmEnv } from './llm';
+import { LlmError, confirmPairs, listModels, llmStatus, ocrImage, pickQueries, styleReview, type LlmEnv } from './llm';
 
 export interface Env extends ProviderEnv, LlmEnv {
   DB: D1Database;
@@ -375,6 +375,14 @@ async function llmOcr(req: Request, u: UserRow, env: Env) {
   return json({ text: r.text });
 }
 
+async function llmQueries(req: Request, u: UserRow, env: Env) {
+  const b = await body<{ sentences?: unknown; scanId?: string }>(req);
+  if (!Array.isArray(b.sentences) || !b.sentences.length || b.sentences.length > 30) throw new HttpError(400, 'bad_sentences', 'Mỗi lần gửi từ 1 đến 30 câu');
+  const r = await pickQueries(env, b.sentences.map((x) => String(x)));
+  await logLlm(env, u, r, b.scanId);
+  return json({ picks: r.picks });
+}
+
 async function llmStyle(req: Request, u: UserRow, env: Env) {
   const b = await body<{ text?: string }>(req);
   if (typeof b.text !== 'string' || b.text.trim().length < 50) throw new HttpError(400, 'bad_text', 'Văn bản quá ngắn');
@@ -522,6 +530,7 @@ export default {
       if (path === '/fetch' && req.method === 'POST') return await fetchPage(req, env);
       if (path === '/llm/confirm' && req.method === 'POST') return await llmConfirm(req, u, env);
       if (path === '/llm/ocr' && req.method === 'POST') return await llmOcr(req, u, env);
+      if (path === '/llm/queries' && req.method === 'POST') return await llmQueries(req, u, env);
       if (path === '/llm/style' && req.method === 'POST') return await llmStyle(req, u, env);
 
       if (path.startsWith('/admin/')) {
