@@ -3,6 +3,8 @@ import { storeSession, type Session } from '../lib/session';
 import { appVersion, isDesktop } from '../lib/platform';
 import { DirectApi, directUsage, forgetKeys } from '../lib/direct';
 import { DirectKeysForm } from '../components/DirectKeysForm';
+import { loadBrand, saveBrand } from '../lib/reportSettings';
+import { useUi } from '../components/ui';
 
 export function SettingsScreen({ session, onLogout, onSession }: { session: Session; onLogout: () => void; onSession: (s: Session) => void }) {
   const [oldPw, setOldPw] = useState('');
@@ -28,7 +30,7 @@ export function SettingsScreen({ session, onLogout, onSession }: { session: Sess
   return (
     <div className="stack">
       <div className="card">
-        <h2>Cài đặt</h2>
+        <h2>Thông tin ứng dụng</h2>
         <p>
           Phiên bản: {isDesktop ? 'Windows' : 'web'} {appVersion}
           {session.me && (
@@ -51,6 +53,7 @@ export function SettingsScreen({ session, onLogout, onSession }: { session: Sess
           {session.direct ? '' : ' Máy chủ không lưu nội dung tài liệu.'}
         </p>
       </div>
+      <BrandSettings />
       {session.direct && session.api instanceof DirectApi && <DirectSettings api={session.api} onSession={onSession} onLogout={onLogout} />}
       {!session.demo && !session.direct && session.api && (
         <form className="card narrow" onSubmit={change}>
@@ -103,6 +106,46 @@ function DirectSettings({ api, onSession, onLogout }: { api: DirectApi; onSessio
         }}
       >
         Xóa khóa đã lưu và thoát
+      </button>
+    </div>
+  );
+}
+
+function BrandSettings() {
+  const ui = useUi();
+  const [b, setB] = useState(loadBrand);
+  const pickLogo = (f: File | undefined) => {
+    if (!f) return;
+    if (!/^image\/(png|jpeg|svg\+xml|webp)$/.test(f.type)) return ui.toast('Chỉ nhận ảnh PNG, JPEG, SVG hoặc WebP', 'error');
+    if (f.size > 300_000) return ui.toast('Ảnh logo nên nhỏ hơn 300 KB', 'error');
+    const r = new FileReader();
+    r.onload = () => setB((x) => ({ ...x, logo: String(r.result) }));
+    r.readAsDataURL(f);
+  };
+  return (
+    <div className="card narrow">
+      <h3>Thông tin in trên báo cáo PDF</h3>
+      <p className="muted small" style={{ marginTop: 0 }}>
+        Lưu trên máy này. Báo cáo PDF và Word in tên đơn vị; báo cáo PDF in thêm logo. Để trống thì dùng logo của ứng dụng.
+      </p>
+      <label>
+        Tên đơn vị
+        <input id="brand-org" value={b.org} maxLength={120} onChange={(e) => setB({ ...b, org: e.target.value })} placeholder="ví dụ: Phòng Truyền thông" />
+      </label>
+      <div className="row wrap" style={{ marginTop: 10 }}>
+        {b.logo ? <img src={b.logo} alt="Logo đơn vị" style={{ maxHeight: 48, maxWidth: 160, border: '1px solid var(--line)', borderRadius: 6, padding: 4 }} /> : <span className="muted small">Chưa có logo</span>}
+        <label className="secondary" style={{ cursor: 'pointer' }}>
+          Chọn ảnh logo
+          <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden onChange={(e) => (pickLogo(e.target.files?.[0]), (e.target.value = ''))} />
+        </label>
+        {b.logo && (
+          <button className="link danger small" onClick={() => setB({ ...b, logo: '' })}>
+            Bỏ logo
+          </button>
+        )}
+      </div>
+      <button className="primary" style={{ marginTop: 12 }} onClick={() => (saveBrand(b), ui.toast('Đã lưu thông tin báo cáo'))}>
+        Lưu
       </button>
     </div>
   );

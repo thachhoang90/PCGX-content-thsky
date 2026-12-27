@@ -194,11 +194,35 @@ app.whenReady().then(() => {
     shell.showItemInFolder(r.filePath);
     return r.filePath;
   });
+  ipcMain.handle('qdv:print-pdf', printPdf);
   setupAutoUpdate(createWindow());
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+/** Xuất báo cáo HTML thành PDF bằng cửa sổ ẩn (không chạy script), rồi hỏi nơi lưu. */
+async function printPdf(e: Electron.IpcMainInvokeEvent, html: string, name: string) {
+  const tmp = path.join(app.getPath('temp'), `qdv-report-${Date.now()}.html`);
+  await writeFile(tmp, String(html), 'utf8');
+  const pdfWin = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
+  try {
+    await pdfWin.loadFile(tmp);
+    const pdf = await pdfWin.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { top: 0.5, bottom: 0.5, left: 0.55, right: 0.55 } });
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const r = await dialog.showSaveDialog(win!, {
+      defaultPath: path.join(app.getPath('documents'), path.basename(String(name))),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    await writeFile(r.filePath, pdf);
+    shell.showItemInFolder(r.filePath);
+    return r.filePath;
+  } finally {
+    pdfWin.destroy();
+    rm(tmp, { force: true }).catch(() => undefined);
+  }
+}
 
 /**
  * Tự cập nhật từ mục Releases của kho GitHub công khai (đọc latest.yml do quy trình phát hành tải lên).

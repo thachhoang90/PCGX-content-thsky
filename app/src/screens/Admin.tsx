@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon, MonthPicker, thisMonth } from '../components/ui';
 import type { Api, KeyName, KeysInfo, MeResponse, PublicUser } from '../lib/api';
 
 type Sub = 'users' | 'usage' | 'keys' | 'exclusions';
@@ -99,6 +100,17 @@ function Users({ api, me }: { api: Api; me: MeResponse }) {
       </div>
       {err && <div className="error">{err}</div>}
       {msg && <div className="ok">{msg}</div>}
+      {users.some((u) => u.monthlyQuota && (u.usedThisMonth ?? 0) / u.monthlyQuota >= 0.8) && (
+        <div className="banner w" style={{ margin: '8px 0' }}>
+          <Icon name="alert" size={17} />
+          {users
+            .filter((u) => u.monthlyQuota && (u.usedThisMonth ?? 0) / u.monthlyQuota >= 0.8)
+            .map((u) => `${u.username} đã dùng ${Math.round((100 * (u.usedThisMonth ?? 0)) / u.monthlyQuota!)}%`)
+            .join(', ')}{' '}
+          hạn mức tháng.
+        </div>
+      )}
+      <div className="table-wrap">
       <table className="table">
         <thead>
           <tr>
@@ -120,7 +132,14 @@ function Users({ api, me }: { api: Api; me: MeResponse }) {
               </td>
               <td>{u.role === 'admin' ? 'Quản trị' : 'Người dùng'}</td>
               <td>{u.monthlyQuota === null ? 'không giới hạn' : u.monthlyQuota.toLocaleString('vi-VN')}</td>
-              <td>{(u.usedThisMonth ?? 0).toLocaleString('vi-VN')}</td>
+              <td style={{ minWidth: 120 }}>
+                {(u.usedThisMonth ?? 0).toLocaleString('vi-VN')}
+                {u.monthlyQuota !== null && u.monthlyQuota > 0 && (
+                  <div className="pb" style={{ marginTop: 6 }} title={`${Math.round((100 * (u.usedThisMonth ?? 0)) / u.monthlyQuota)}% hạn mức`}>
+                    <i className={(u.usedThisMonth ?? 0) / u.monthlyQuota >= 0.8 ? 'hot' : ''} style={{ width: `${Math.min(100, (100 * (u.usedThisMonth ?? 0)) / u.monthlyQuota)}%` }} />
+                  </div>
+                )}
+              </td>
               <td>{u.allowedModes.map((m) => MODES.find((x) => x[0] === m)?.[1]).join(', ')}</td>
               <td>{u.status === 'active' ? 'Hoạt động' : 'Đã khóa'}</td>
               <td className="nowrap">
@@ -155,6 +174,7 @@ function Users({ api, me }: { api: Api; me: MeResponse }) {
           ))}
         </tbody>
       </table>
+      </div>
 
       {draft && (
         <form className="card inset narrow" onSubmit={save}>
@@ -217,7 +237,7 @@ function Users({ api, me }: { api: Api; me: MeResponse }) {
 }
 
 function Usage({ api }: { api: Api }) {
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(thisMonth());
   const [data, setData] = useState<Awaited<ReturnType<Api['usage']>> | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -244,7 +264,7 @@ function Usage({ api }: { api: Api }) {
       <div className="row between wrap">
         <h2>Nhật ký dùng</h2>
         <div className="row">
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          <MonthPicker value={month} onChange={setMonth} />
           <button className="secondary" onClick={exportCsv} disabled={!data}>
             Xuất CSV (mở bằng Excel)
           </button>

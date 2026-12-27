@@ -26,7 +26,9 @@ npm -w worker run dev       # chạy máy chủ Cloudflare thử trên máy (htt
 bash server-php/test.sh     # chạy thử máy chủ PHP với SQLite và kết quả tìm kiếm giả lập
 ```
 
-Chạy thử không cần tài khoản: mở ứng dụng, bấm "Dùng thử với dữ liệu mẫu". Quét thật không cần máy chủ: bấm "Chạy thử quét thật bằng khóa riêng" và nhập khóa Serper.
+Chạy thử không cần tài khoản: mở ứng dụng, chọn thẻ "Dùng thử" rồi bấm "Vào dùng thử". Quét thật không cần máy chủ: chọn thẻ "Khóa API riêng" và nhập khóa Serper.
+
+Kế hoạch nâng cấp theo đợt: xem [docs/KE_HOACH_NANG_CAP.md](docs/KE_HOACH_NANG_CAP.md).
 
 Cài đặt máy chủ và khóa API: xem [docs/HUONG_DAN_CAI_DAT.md](docs/HUONG_DAN_CAI_DAT.md). Thuật toán và giới hạn: xem [docs/THUAT_TOAN.md](docs/THUAT_TOAN.md).
 

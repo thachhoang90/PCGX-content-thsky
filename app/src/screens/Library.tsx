@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { compareFiles, fingerprintText, type PairResult } from '@qdv/core';
 import { extractFile } from '../lib/extract';
 import { repo, type RepoDoc } from '../lib/repo';
+import { useUi } from '../components/ui';
 
 export function LibraryScreen() {
   const [sub, setSub] = useState<'repo' | 'compare'>('repo');
@@ -37,6 +38,7 @@ async function readFiles(files: FileList | null, onErr: (m: string) => void) {
 const ACCEPT = '.docx,.pdf,.txt';
 
 function Repo() {
+  const ui = useUi();
   const [docs, setDocs] = useState<RepoDoc[]>([]);
   const [group, setGroup] = useState('');
   const [busy, setBusy] = useState('');
@@ -105,7 +107,7 @@ function Repo() {
                 <button
                   className="link danger"
                   onClick={async () => {
-                    if (confirm(`Xóa "${d.name}" khỏi kho trên máy này?`)) {
+                    if (await ui.confirm({ title: 'Xóa khỏi kho?', body: `"${d.name}" sẽ bị xóa khỏi kho trên máy này.`, confirmLabel: 'Xóa', danger: true })) {
                       await repo.remove(d.id);
                       load();
                     }

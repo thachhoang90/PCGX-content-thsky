@@ -270,6 +270,16 @@ describe('quét web với bộ tìm kiếm giả lập', () => {
     expect(re.percent).toBeLessThan(r.percent);
   });
 
+  it('phân rã tỷ lệ theo loại trùng và phần loại trừ', async () => {
+    const r = await scanWeb(DOC_MIXED, opts(createMockWeb(CORPUS)));
+    const re = recomputeReport(r, new Set());
+    const sum = re.byKind.exact + re.byKind.near + re.byKind.paraphrase + re.byKind.snippet;
+    expect(Math.abs(sum - re.percent)).toBeLessThan(0.5);
+    expect(re.percentExcluded).toBeGreaterThanOrEqual(0);
+    const quoted = await scanWeb('Bác sĩ nói: "Sốt xuất huyết Dengue là bệnh truyền nhiễm cấp tính do virus Dengue gây ra." Ngoài ra trẻ cần nghỉ ngơi.', opts(createMockWeb(CORPUS)));
+    expect(recomputeReport(quoted, new Set()).percentExcluded).toBeGreaterThan(0);
+  });
+
   it('trang có thêm menu và chữ thừa vẫn so đúng', async () => {
     const page = { ...PAGE_D, url: 'https://x.example/d', text: 'Menu chính | Đăng nhập\n' + PAGE_D.text + '\nBình luận của bạn' };
     const doc = 'Mục tiêu điều trị là kiểm soát tốt triệu chứng, giảm tối đa số đợt cấp phải nhập viện và giúp trẻ sinh hoạt, học tập bình thường. Thuốc dự phòng dạng hít cần dùng đều đặn hằng ngày theo đúng chỉ định của bác sĩ, kể cả khi trẻ không có triệu chứng.';

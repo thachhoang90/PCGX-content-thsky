@@ -2,8 +2,8 @@
 
 Có ba cách dùng, từ dễ đến đầy đủ:
 
-1. Dùng thử với dữ liệu mẫu: không cần gì, không tìm trên mạng.
-2. Chạy thử quét thật bằng khóa riêng: chỉ cần khóa Serper (Google), không cần máy chủ. Hợp để anh tự thử trước.
+1. Dùng thử (thẻ "Dùng thử" ở màn đăng nhập): không cần gì, không tìm trên mạng.
+2. Chạy thử quét thật bằng khóa riêng (thẻ "Khóa API riêng"): chỉ cần khóa Serper (Google), không cần máy chủ. Hợp để anh tự thử trước.
 3. Dựng máy chủ trên StableHost: có tài khoản quản trị, tạo tài khoản cho người khác, hạn mức, nhật ký dùng, bộ nhớ đệm dùng chung. Khóa API nằm trên máy chủ, người dùng không thấy khóa.
 
 ## Tải ứng dụng
@@ -29,7 +29,7 @@ Dùng cho: xác nhận câu nghi viết lại, đọc PDF chụp thành chữ, n
 
 ## Cách 2: chạy thử bằng khóa riêng
 
-1. Mở ứng dụng, ở màn đăng nhập bấm "Chạy thử quét thật bằng khóa riêng".
+1. Mở ứng dụng, ở màn đăng nhập chọn thẻ "Khóa API riêng".
 2. Dán khóa Serper (và DataForSEO, KingOfAPI nếu có), bấm "Bắt đầu dùng".
 3. Quét như bình thường. Mỗi câu được tìm tốn một lượt Serper của anh. Số lượt đã dùng trong tháng hiện ở mục Cài đặt.
 

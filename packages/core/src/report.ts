@@ -45,6 +45,10 @@ export interface Attribution {
   percentExact: number;
   percentParaphrase: number;
   countedTokens: number;
+  /** Tỷ lệ theo từng loại trùng (trên phần được tính) */
+  byKind: Record<MatchKind, number>;
+  /** Tỷ lệ văn bản bị loại khỏi phép tính (trích dẫn, tài liệu tham khảo) trên toàn văn bản */
+  percentExcluded: number;
   spans: Span[];
   perSource: Map<number, number>;
 }
@@ -86,13 +90,18 @@ export function attribute(doc: PreparedDoc, sources: SourceResult[], opts: Attri
   let matched = 0;
   let matchedExact = 0;
   let matchedPara = 0;
+  let excluded = 0;
+  const kindCount: Record<MatchKind, number> = { exact: 0, near: 0, paraphrase: 0, snippet: 0 };
   const perSource = new Map<number, number>();
   for (let t = 0; t < n; t++) {
-    if (opts.excludeQuotes && doc.tokenQuoted[t]) continue;
-    if (opts.excludeReferences && doc.tokenReference[t]) continue;
+    if ((opts.excludeQuotes && doc.tokenQuoted[t]) || (opts.excludeReferences && doc.tokenReference[t])) {
+      excluded++;
+      continue;
+    }
     counted++;
     if (owner[t] >= 0) {
       matched++;
+      kindCount[ownerKind[t]]++;
       if (ownerKind[t] === 'paraphrase') matchedPara++;
       else matchedExact++;
       perSource.set(owner[t], (perSource.get(owner[t]) ?? 0) + 1);
@@ -123,6 +132,8 @@ export function attribute(doc: PreparedDoc, sources: SourceResult[], opts: Attri
     percentExact: pct(matchedExact),
     percentParaphrase: pct(matchedPara),
     countedTokens: counted,
+    byKind: { exact: pct(kindCount.exact), near: pct(kindCount.near), paraphrase: pct(kindCount.paraphrase), snippet: pct(kindCount.snippet) },
+    percentExcluded: n ? Math.round((1000 * excluded) / n) / 10 : 0,
     spans,
     perSource: perPct,
   };

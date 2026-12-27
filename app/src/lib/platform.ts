@@ -11,6 +11,7 @@ interface DesktopBridge {
   fetchUrl(url: string): Promise<{ ok: boolean; status: number; contentType: string; finalUrl: string; bytes?: Uint8Array; error?: string }>;
   openExternal(url: string): void;
   saveFile(name: string, data: Uint8Array): Promise<string | null>;
+  printPdf?(html: string, name: string): Promise<string | null>;
   apiCall(req: { url: string; method?: string; headers?: Record<string, string>; body?: string }): Promise<{ status: number; body: string; error?: string }>;
   keysSave(json: string): Promise<boolean>;
   keysLoad(): Promise<string | null>;
@@ -62,4 +63,18 @@ export async function saveBytes(name: string, data: Uint8Array, mime: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   return name;
+}
+
+/** In HTML ra PDF: bản Windows lưu thẳng tệp PDF; bản web mở hộp thoại in của trình duyệt (chọn Lưu dưới dạng PDF). */
+export async function printHtmlToPdf(html: string, name: string): Promise<string | null> {
+  if (isDesktop && window.qdv!.printPdf) return window.qdv!.printPdf(html, name);
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.srcdoc = html;
+  document.body.appendChild(f);
+  await new Promise((r) => (f.onload = r));
+  f.contentWindow?.focus();
+  f.contentWindow?.print();
+  setTimeout(() => f.remove(), 60_000);
+  return 'print';
 }
