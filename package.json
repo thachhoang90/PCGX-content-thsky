@@ -1,7 +1,7 @@
 {
   "name": "quet-dao-van",
   "private": true,
-  "version": "0.5.0",
+  "version": "1.0.1",
   "description": "Ứng dụng quét đạo văn tiếng Việt: bản Windows (Electron) và bản web",
   "workspaces": [
     "packages/*",

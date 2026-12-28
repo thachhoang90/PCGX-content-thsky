@@ -203,6 +203,17 @@ function cacheSave(c: CacheMap) {
   }
 }
 
+/** Dung lượng bộ nhớ đệm kết quả tìm kiếm của chế độ khóa riêng (byte, ước tính). */
+export function searchCacheInfo(): { bytes: number; entries: number } {
+  const raw = localStorage.getItem(CACHE_KEY) || '';
+  if (!raw) return { bytes: 0, entries: 0 };
+  return { bytes: raw.length * 2, entries: Object.keys(cacheLoad()).length };
+}
+
+export function clearSearchCache() {
+  localStorage.removeItem(CACHE_KEY);
+}
+
 const cacheKey = (engine: string, q: string) => `${engine}|${q.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()}`;
 const month = () => new Date().toISOString().slice(0, 7);
 

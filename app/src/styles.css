@@ -260,3 +260,18 @@ mark.mk.dim { background: transparent; border-bottom: 0; outline: 0; text-decora
   .hide-sm { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Cài đặt: nơi lưu tệp xuất và dọn dung lượng (1.0.1) */
+.folder-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fbfcfb; }
+.folder-row.sub { padding: 8px 12px; }
+.folder-path { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.folder-path span { overflow-wrap: anywhere; }
+.storage-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.storage-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line2); cursor: pointer; }
+.storage-row:last-child { border-bottom: 0; }
+.storage-row input { margin-top: 3px; }
+.storage-row.disabled { cursor: default; }
+.storage-row.disabled b { color: var(--muted); }
+.storage-name { display: flex; flex-direction: column; gap: 2px; }
+.storage-warn { color: #8a5300; }
+.storage-size { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }

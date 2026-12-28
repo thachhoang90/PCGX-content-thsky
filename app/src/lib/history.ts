@@ -43,6 +43,22 @@ export const history = {
   save: (item: HistoryItem) => tx('readwrite', (s) => s.put(item)),
   get: (id: string) => tx<HistoryItem | undefined>('readonly', (s) => s.get(id)),
   remove: (id: string) => tx('readwrite', (s) => s.delete(id)),
+  all: () => tx<HistoryItem[]>('readonly', (s) => s.getAll()),
+  /** Xóa các lần quét tạo trước mốc thời gian (ISO). Không truyền mốc thì xóa hết. Trả về số lần đã xóa. */
+  async removeBefore(before?: string): Promise<number> {
+    const all = await tx<HistoryItem[]>('readonly', (s) => s.getAll());
+    const ids = all.filter((x) => !before || x.createdAt < before).map((x) => x.id);
+    if (!ids.length) return 0;
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const t = db.transaction(STORE, 'readwrite');
+      const st = t.objectStore(STORE);
+      for (const id of ids) st.delete(id);
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
+    return ids.length;
+  },
   async list(): Promise<Omit<HistoryItem, 'report'>[]> {
     const all = await tx<HistoryItem[]>('readonly', (s) => s.getAll());
     return all

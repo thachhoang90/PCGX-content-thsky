@@ -5,6 +5,8 @@ import { DirectApi, directUsage, forgetKeys } from '../lib/direct';
 import { DirectKeysForm } from '../components/DirectKeysForm';
 import { loadBrand, saveBrand } from '../lib/reportSettings';
 import { useUi } from '../components/ui';
+import { SaveFolderSettings } from '../components/SaveFolderSettings';
+import { StorageSettings } from '../components/StorageSettings';
 
 export function SettingsScreen({ session, onLogout, onSession }: { session: Session; onLogout: () => void; onSession: (s: Session) => void }) {
   const [oldPw, setOldPw] = useState('');
@@ -54,6 +56,8 @@ export function SettingsScreen({ session, onLogout, onSession }: { session: Sess
         </p>
       </div>
       <BrandSettings />
+      <SaveFolderSettings />
+      <StorageSettings />
       {session.direct && session.api instanceof DirectApi && <DirectSettings api={session.api} onSession={onSession} onLogout={onLogout} />}
       {!session.demo && !session.direct && session.api && (
         <form className="card narrow" onSubmit={change}>

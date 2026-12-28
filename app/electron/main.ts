@@ -8,6 +8,8 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { autoUpdater } from 'electron-updater';
+import { loadPrefs, openDir, pickDir, prefsView, setPrefs, writeExport } from './exportPrefs';
+import { autoClean, cleanBeforeReady, mainStorageClean, mainStorageInfo, updater } from './storage';
 
 const DIST = path.join(__dirname, '..', 'dist');
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -168,7 +170,9 @@ function createWindow() {
   return win;
 }
 
-app.whenReady().then(() => {
+cleanBeforeReady();
+
+app.whenReady().then(async () => {
   protocol.handle('app', async (req) => {
     const { pathname } = new URL(req.url);
     const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
@@ -186,22 +190,23 @@ app.whenReady().then(() => {
   ipcMain.on('qdv:open-external', (_e, url: string) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
   });
-  ipcMain.handle('qdv:save-file', async (e, name: string, data: Uint8Array) => {
-    const win = BrowserWindow.fromWebContents(e.sender);
-    const r = await dialog.showSaveDialog(win!, { defaultPath: path.join(app.getPath('documents'), path.basename(String(name))) });
-    if (r.canceled || !r.filePath) return null;
-    await writeFile(r.filePath, Buffer.from(data));
-    shell.showItemInFolder(r.filePath);
-    return r.filePath;
-  });
+  ipcMain.handle('qdv:save-file', (e, name: string, data: Uint8Array) => writeExport(BrowserWindow.fromWebContents(e.sender), name, Buffer.from(data)));
   ipcMain.handle('qdv:print-pdf', printPdf);
-  setupAutoUpdate(createWindow());
+  ipcMain.handle('qdv:export-prefs', () => prefsView());
+  ipcMain.handle('qdv:export-prefs-pick', (e, kind: string) => pickDir(BrowserWindow.fromWebContents(e.sender), String(kind)));
+  ipcMain.handle('qdv:export-prefs-set', (_e, patch) => setPrefs(patch));
+  ipcMain.handle('qdv:export-open-dir', (_e, kind: string) => openDir(String(kind)));
+  ipcMain.handle('qdv:storage-info', () => mainStorageInfo());
+  ipcMain.handle('qdv:storage-clean', (_e, items: unknown) => mainStorageClean(items));
+  const win = createWindow();
+  await autoClean((await loadPrefs()).autoClean).catch(() => undefined);
+  setupAutoUpdate(win);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
-/** Xuất báo cáo HTML thành PDF bằng cửa sổ ẩn (không chạy script), rồi hỏi nơi lưu. */
+/** Xuất báo cáo HTML thành PDF bằng cửa sổ ẩn (không chạy script), rồi lưu theo cài đặt thư mục xuất. */
 async function printPdf(e: Electron.IpcMainInvokeEvent, html: string, name: string) {
   const tmp = path.join(app.getPath('temp'), `qdv-report-${Date.now()}.html`);
   await writeFile(tmp, String(html), 'utf8');
@@ -209,15 +214,7 @@ async function printPdf(e: Electron.IpcMainInvokeEvent, html: string, name: stri
   try {
     await pdfWin.loadFile(tmp);
     const pdf = await pdfWin.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { top: 0.5, bottom: 0.5, left: 0.55, right: 0.55 } });
-    const win = BrowserWindow.fromWebContents(e.sender);
-    const r = await dialog.showSaveDialog(win!, {
-      defaultPath: path.join(app.getPath('documents'), path.basename(String(name))),
-      filters: [{ name: 'PDF', extensions: ['pdf'] }],
-    });
-    if (r.canceled || !r.filePath) return null;
-    await writeFile(r.filePath, pdf);
-    shell.showItemInFolder(r.filePath);
-    return r.filePath;
+    return await writeExport(BrowserWindow.fromWebContents(e.sender), String(name), pdf);
   } finally {
     pdfWin.destroy();
     rm(tmp, { force: true }).catch(() => undefined);
@@ -232,7 +229,10 @@ function setupAutoUpdate(win: BrowserWindow) {
   if (!app.isPackaged || process.platform !== 'win32') return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', () => (updater.state = 'downloading'));
+  autoUpdater.on('update-not-available', () => (updater.state = 'idle'));
   autoUpdater.on('update-downloaded', async (info) => {
+    updater.state = 'ready';
     const r = await dialog.showMessageBox(win, {
       type: 'info',
       buttons: ['Khởi động lại để cập nhật', 'Để sau'],
@@ -244,7 +244,10 @@ function setupAutoUpdate(win: BrowserWindow) {
     });
     if (r.response === 0) autoUpdater.quitAndInstall();
   });
-  autoUpdater.on('error', (e) => console.error('Cập nhật lỗi:', e?.message));
+  autoUpdater.on('error', (e) => {
+    if (updater.state === 'downloading') updater.state = 'idle';
+    console.error('Cập nhật lỗi:', e?.message);
+  });
   autoUpdater.checkForUpdates().catch(() => undefined);
 }
 

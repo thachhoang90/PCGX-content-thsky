@@ -10,4 +10,10 @@ contextBridge.exposeInMainWorld('qdv', {
   keysSave: (json: string) => ipcRenderer.invoke('qdv:keys-save', json),
   keysLoad: () => ipcRenderer.invoke('qdv:keys-load'),
   keysClear: () => ipcRenderer.invoke('qdv:keys-clear'),
+  exportPrefs: () => ipcRenderer.invoke('qdv:export-prefs'),
+  exportPrefsPick: (kind: string) => ipcRenderer.invoke('qdv:export-prefs-pick', kind),
+  exportPrefsSet: (patch: Record<string, unknown>) => ipcRenderer.invoke('qdv:export-prefs-set', patch),
+  exportOpenDir: (kind: string) => ipcRenderer.invoke('qdv:export-open-dir', kind),
+  storageInfo: () => ipcRenderer.invoke('qdv:storage-info'),
+  storageClean: (items: string[]) => ipcRenderer.invoke('qdv:storage-clean', items),
 });

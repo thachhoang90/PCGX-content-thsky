@@ -1,6 +1,6 @@
 {
   "name": "@qdv/app",
-  "version": "0.5.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Quét đạo văn: giao diện dùng chung cho bản Windows và bản web",
   "author": "Hoàng Ngọc Thạch",

@@ -16,7 +16,29 @@ interface DesktopBridge {
   keysSave(json: string): Promise<boolean>;
   keysLoad(): Promise<string | null>;
   keysClear(): Promise<boolean>;
+  exportPrefs?(): Promise<ExportPrefsView>;
+  exportPrefsPick?(kind: string): Promise<ExportPrefsView>;
+  exportPrefsSet?(patch: Partial<Pick<ExportPrefs, 'ask' | 'openAfter' | 'byMonth' | 'autoClean'>> & { clear?: string }): Promise<ExportPrefsView>;
+  exportOpenDir?(kind: string): Promise<string | null>;
+  storageInfo?(): Promise<MainStorageInfo>;
+  storageClean?(items: string[]): Promise<{ info: MainStorageInfo; skipped: string[] }>;
 }
+
+export type ExportKind = 'pdf' | 'docx' | 'html' | 'csv';
+export interface ExportPrefs {
+  dir: string;
+  dirs: Partial<Record<ExportKind, string>>;
+  ask: boolean;
+  openAfter: boolean;
+  byMonth: boolean;
+  autoClean: boolean;
+}
+export interface ExportPrefsView {
+  prefs: ExportPrefs;
+  documents: string;
+  status: Record<'all' | ExportKind, { path: string; exists: boolean }>;
+}
+export type MainStorageInfo = Record<'browser-cache' | 'temp' | 'updates' | 'crash', { bytes: number; busy?: boolean; state?: string }>;
 
 declare global {
   interface Window {

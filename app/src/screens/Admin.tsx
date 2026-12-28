@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icon, MonthPicker, thisMonth } from '../components/ui';
+import { saveBytes } from '../lib/platform';
 import type { Api, KeyName, KeysInfo, MeResponse, PublicUser } from '../lib/api';
 
 type Sub = 'users' | 'usage' | 'keys' | 'exclusions';
@@ -252,11 +253,8 @@ function Usage({ api }: { api: Api }) {
     const lines = [['thoi_gian', 'nguoi_dung', 'loai', 'cong_cu', 'ma_lan_quet', 'luot_tinh_tien', 'luot_tu_bo_nho_dem', 'chi_phi_usd'].join(',')];
     for (const r of data.recent)
       lines.push([new Date(r.ts).toISOString(), r.username, r.kind, r.engine, r.scan_id ?? '', r.billed, r.cached, r.cost_usd.toFixed(4)].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
-    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `NhatKyDung_${month}.csv`;
-    a.click();
+    // Lưu qua lớp nền tảng để bản Windows dùng thư mục lưu mặc định trong Cài đặt
+    saveBytes(`NhatKyDung_${month}.csv`, new TextEncoder().encode('\uFEFF' + lines.join('\r\n')), 'text/csv;charset=utf-8').catch(() => undefined);
   };
 
   return (

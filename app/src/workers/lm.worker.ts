@@ -8,9 +8,8 @@
  */
 import { AutoModelForCausalLM, AutoTokenizer, env, pipeline, type FeatureExtractionPipeline, type PreTrainedModel, type PreTrainedTokenizer } from '@huggingface/transformers';
 
-export const MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
-/** Mô hình so nghĩa câu đa ngôn ngữ (có tiếng Việt), bản lượng tử 8 bit khoảng 118 MB. */
-export const EMBED_ID = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
+import { EMBED_ID, MODEL_CACHE, MODEL_ID } from '../lib/models';
+export { EMBED_ID, MODEL_ID };
 const MAX_TOKENS = 96;
 
 let tokenizer: PreTrainedTokenizer | null = null;
@@ -29,6 +28,7 @@ function setup(base: string) {
   isSetup = true;
   env.allowLocalModels = false;
   env.useBrowserCache = true;
+  (env as unknown as { cacheKey?: string }).cacheKey = MODEL_CACHE;
   (env as unknown as { useWasmCache?: boolean }).useWasmCache = false;
   const onnx = env.backends.onnx as unknown as { wasm: { wasmPaths: unknown; numThreads: number; proxy: boolean } };
   onnx.wasm.wasmPaths = {

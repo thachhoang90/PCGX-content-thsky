@@ -113,6 +113,30 @@ Dữ liệu trên máy chủ chỉ gồm tài khoản, nhật ký dùng và bộ
 
 Thư mục `worker` là bản máy chủ cho Cloudflare Workers + D1, cùng cách gọi với bản PHP. Chỉ cần khi anh muốn chạy trên Cloudflare thay vì StableHost; cần Node.js và dòng lệnh `wrangler`. Các lệnh: `npx wrangler d1 create qdv`, `npm -w worker run db:init:remote`, `npx wrangler secret put SESSION_SECRET` (và các khóa), `npx wrangler deploy`, `npm run create-admin`.
 
+## Nơi lưu tệp xuất và dọn dung lượng (từ bản 1.0.1)
+
+Cả hai nằm trong mục Cài đặt.
+
+Nơi lưu tệp xuất (bản Windows): chọn một thư mục mặc định cho báo cáo PDF, Word, HTML và nhật ký CSV, hoặc chọn thư mục riêng cho từng loại. Có ba tùy chọn: hỏi nơi lưu mỗi lần (hộp thoại mở sẵn ở thư mục đã chọn), chia thư mục con theo tháng (ví dụ 2026-12), mở thư mục chứa tệp sau khi lưu. Khi tắt "hỏi nơi lưu", tệp được lưu thẳng, trùng tên thì tự thêm số (2), (3). Nếu thư mục đã chọn không còn (rút USB, ngắt ổ mạng), ứng dụng hỏi nơi lưu. Cài đặt lưu ở tệp export-settings.json trong thư mục dữ liệu của ứng dụng (%APPDATA%).
+
+Bản web không chọn được thư mục: trình duyệt lưu vào thư mục Tải xuống, PDF đi qua hộp thoại in. Muốn chọn nơi lưu từng tệp, bật "Hỏi vị trí lưu từng tệp trước khi tải xuống" trong cài đặt Chrome hoặc Edge.
+
+Dọn dung lượng: ứng dụng đo và liệt kê từng loại dữ liệu nó tạo ra trên máy, người dùng chọn loại cần xóa và xác nhận trước khi xóa.
+
+| Mục | Có ở | Mặc định | Xóa thì sao |
+| --- | --- | --- | --- |
+| Bộ nhớ đệm trình duyệt bên trong ứng dụng | Windows | chọn sẵn | Tự tạo lại; phần đồ họa xóa ở lần mở sau |
+| Tệp tạm khi xuất PDF | Windows | chọn sẵn | Không ảnh hưởng |
+| Bộ cài bản cập nhật đã tải | Windows | chọn sẵn | Không ảnh hưởng; khóa lại khi đang tải hoặc chờ cài bản mới |
+| Báo cáo sự cố | Windows | chọn sẵn | Không ảnh hưởng |
+| Bộ nhớ đệm kết quả tìm kiếm (chế độ khóa riêng) | cả hai | không | Quét lại cùng nội dung tốn lượt tìm kiếm |
+| Mô hình phát hiện AI, khoảng 520 MB | cả hai | không | Lần sau phải tải lại |
+| Mô hình so nghĩa câu, khoảng 118 MB | cả hai | không | Lần sau phải tải lại |
+
+Lịch sử quét xóa riêng theo mốc (cũ hơn 30, 90, 180, 365 ngày hoặc tất cả). Kho tài liệu nội bộ chỉ hiện dung lượng, xóa từng tài liệu trong mục Kho. Không mục nào đụng tới tệp đã xuất, khóa API hay cài đặt.
+
+Bản Windows tự dọn tệp tạm và bộ cài cập nhật đã dùng mỗi khi mở ứng dụng (tắt được trong mục Dọn dung lượng).
+
 ## Thử phần phát hiện AI
 
 1. Mở mục Phát hiện AI, dán một văn bản dài trên 300 âm tiết, bấm "Phân tích văn phong (nhanh)". Phần này chạy ngay, không cần mạng.

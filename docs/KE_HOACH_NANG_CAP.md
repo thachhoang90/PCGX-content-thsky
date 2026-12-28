@@ -14,6 +14,11 @@ Theo đề xuất nâng cấp v1 (27/12/2026), anh Thạch đã duyệt: làm Đ
 
 Không đổi: tên tệp chương trình "Quet Dao Van" (đổi sẽ làm bản cài cũ không tự cập nhật được và mất lịch sử trên máy). Danh sách chương trình và lối tắt Windows vẫn hiện "Quét đạo văn".
 
+## Bản 1.0.1 (đã làm)
+
+- Cài đặt: thư mục lưu mặc định cho tệp xuất (chung hoặc theo loại tệp), hỏi mỗi lần, chia theo tháng, mở thư mục sau khi lưu. Bản web giải thích cách trình duyệt lưu.
+- Cài đặt: dọn dung lượng (bộ nhớ đệm, tệp tạm, bộ cài cập nhật, báo cáo sự cố, mô hình AI, bộ nhớ đệm tìm kiếm), xóa lịch sử quét theo mốc thời gian, tự dọn khi mở app.
+
 ## Đợt 2: nhiều tệp, proxy, quản trị, theo dõi sao chép
 
 8. Hàng đợi quét chạy nền, Windows báo khi xong.
