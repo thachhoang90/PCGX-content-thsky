@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { autoUpdater } from 'electron-updater';
 import { loadPrefs, openDir, pickDir, prefsView, setPrefs, writeExport } from './exportPrefs';
 import { autoClean, cleanBeforeReady, mainStorageClean, mainStorageInfo, updater } from './storage';
+import { registerLicenseIpc } from './licenseIpc';
 
 const DIST = path.join(__dirname, '..', 'dist');
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -198,6 +199,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('qdv:export-open-dir', (_e, kind: string) => openDir(String(kind)));
   ipcMain.handle('qdv:storage-info', () => mainStorageInfo());
   ipcMain.handle('qdv:storage-clean', (_e, items: unknown) => mainStorageClean(items));
+  registerLicenseIpc();
   const win = createWindow();
   await autoClean((await loadPrefs()).autoClean).catch(() => undefined);
   setupAutoUpdate(win);

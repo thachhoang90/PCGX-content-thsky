@@ -12,17 +12,26 @@ import { clearSession, restoreSession, type Session } from './lib/session';
 import { appVersion, isDesktop } from './lib/platform';
 import { history, type HistoryItem } from './lib/history';
 import { Icon, Logo, TopBar } from './components/ui';
+import { LicenseGate } from './components/LicenseGate';
 
 export type Tab = 'scan' | 'result' | 'ai' | 'library' | 'history' | 'admin' | 'settings';
 
 const TITLES: Partial<Record<Tab, [string, string]>> = {
   library: ['Kho tài liệu nội bộ', 'Đối chiếu thêm với tài liệu của đơn vị, hoàn toàn trên máy'],
   history: ['Báo cáo đã quét', 'Lưu trên máy này, không gửi lên máy chủ'],
-  admin: ['Quản trị', 'Tài khoản, hạn mức, nhật ký dùng, khóa API'],
+  admin: ['Quản trị máy chủ', 'Tài khoản trên máy chủ, hạn mức, nhật ký dùng, khóa API'],
   settings: ['Cài đặt', ''],
 };
 
 export function App() {
+  return (
+    <LicenseGate>
+      <MainApp />
+    </LicenseGate>
+  );
+}
+
+function MainApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
   const [tab, setTab] = useState<Tab>('scan');
@@ -94,7 +103,7 @@ export function App() {
     ['ai', 'cpu', 'Phát hiện AI', true],
     ['library', 'books', 'Kho nội bộ', true],
     ['sec', 'Hệ thống'],
-    ['admin', 'shield', 'Quản trị', isAdmin],
+    ['admin', 'shield', 'Quản trị máy chủ', isAdmin],
     ['settings', 'gear', 'Cài đặt', true],
   ];
   const activeTab = tab === 'result' ? 'history' : tab;
@@ -208,7 +217,7 @@ export function App() {
         <div className="more-menu">
           {isAdmin && (
             <button onClick={() => go('admin')}>
-              <Icon name="shield" /> Quản trị
+              <Icon name="shield" /> Quản trị máy chủ
             </button>
           )}
           <button onClick={() => go('settings')}>

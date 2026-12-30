@@ -11,3 +11,4 @@ export * from './demo';
 export * from './paraphrase';
 export * from './local';
 export * from './ai';
+export * from './license';

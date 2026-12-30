@@ -38,3 +38,4 @@ Cài đặt máy chủ và khóa API: xem [docs/HUONG_DAN_CAI_DAT.md](docs/HUONG
 - Chế độ khóa riêng: bản Windows mã hóa khóa bằng tài khoản Windows; bản web giữ khóa trong trình duyệt.
 - Máy chủ không nhận toàn văn tài liệu: chỉ nhận cụm 8 đến 12 âm tiết để tìm kiếm. Bản web nhờ máy chủ tải hộ trang nguồn, nội dung trang không được lưu.
 - Lịch sử quét lưu trên máy người dùng.
+- Khóa bản quyền (từ 1.0.2): kho chỉ chứa khóa công khai của quản trị trong `app/src/lib/licenseConfig.ts`. Khóa bí mật nằm trên máy quản trị, đã mã hóa bằng mật khẩu. Xem mục Khóa bản quyền trong [docs/HUONG_DAN_CAI_DAT.md](docs/HUONG_DAN_CAI_DAT.md).

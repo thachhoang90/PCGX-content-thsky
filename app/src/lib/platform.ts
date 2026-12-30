@@ -4,6 +4,7 @@
  */
 import { decodeHtmlBytes, htmlToText, type FetchFn } from '@qdv/core';
 import type { Api } from './api';
+import type { AdminResult, AdminStatus, IssuedKey, LicenseStatus } from '@qdv/core';
 import { sourceBytesToText } from './extract';
 
 interface DesktopBridge {
@@ -22,6 +23,23 @@ interface DesktopBridge {
   exportOpenDir?(kind: string): Promise<string | null>;
   storageInfo?(): Promise<MainStorageInfo>;
   storageClean?(items: string[]): Promise<{ info: MainStorageInfo; skipped: string[] }>;
+  copyText?(text: string): Promise<boolean>;
+  license?: {
+    status(): Promise<LicenseStatus>;
+    activate(text: string): Promise<AdminResult<{ status: LicenseStatus }>>;
+    remove(): Promise<boolean>;
+  };
+  admin?: {
+    status(): Promise<AdminStatus>;
+    create(password: string): Promise<AdminResult>;
+    login(password: string): Promise<AdminResult>;
+    logout(): Promise<boolean>;
+    changePassword(oldPassword: string, newPassword: string): Promise<AdminResult>;
+    issue(input: { ten: string; han: string; ghi_chu: string }): Promise<AdminResult<{ key: IssuedKey }>>;
+    revoke(id: string, revoked: boolean): Promise<AdminResult>;
+    exportBackup(): Promise<AdminResult<{ canceled?: boolean }>>;
+    importBackup(password: string): Promise<AdminResult<{ canceled?: boolean }>>;
+  };
 }
 
 export type ExportKind = 'pdf' | 'docx' | 'html' | 'csv';

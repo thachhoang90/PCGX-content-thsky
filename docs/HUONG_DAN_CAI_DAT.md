@@ -137,6 +137,27 @@ Lịch sử quét xóa riêng theo mốc (cũ hơn 30, 90, 180, 365 ngày hoặc
 
 Bản Windows tự dọn tệp tạm và bộ cài cập nhật đã dùng mỗi khi mở ứng dụng (tắt được trong mục Dọn dung lượng).
 
+## Khóa bản quyền và quản trị khóa (từ bản 1.0.2)
+
+Làm theo cách của AI Studio PCGX 1.2.6. Mục đích là hạn chế chép bộ cài cho người không được phép, không phải chặn tuyệt đối.
+
+- Khóa dạng `QDV1-XXXXX-...`, không gắn với máy, không cần máy chủ. Mỗi khóa ghi tên người dùng, ngày cấp, hạn dùng (có thể không hết hạn) và mã khóa, được ký bằng chữ ký số Ed25519.
+- Tài khoản quản trị khóa nằm trên máy của anh (bản Windows): ứng dụng tạo một cặp khóa; khóa bí mật được mã hóa bằng mật khẩu quản trị (scrypt, AES-256-GCM) trong tệp `quan-tri.json` ở thư mục dữ liệu của ứng dụng (%APPDATA%), không bao giờ vào kho mã. Sai mật khẩu 5 lần liền thì chờ 1 phút.
+- Bản phát cho người dùng chỉ mang khóa công khai (ghi trong `app/src/lib/licenseConfig.ts`) để kiểm chữ ký. Danh sách trống thì ứng dụng không bắt nhập khóa.
+- Khóa của AI Studio PCGX (AIS1) không dùng được ở ứng dụng này và ngược lại, kể cả khi hai ứng dụng dùng chung một tài khoản quản trị.
+- Khi đã bật, màn nhập khóa hiện trước màn đăng nhập ở cả bản Windows và bản web, áp dụng cho mọi cách dùng (Tài khoản, Khóa API riêng, Dùng thử). Bản web kiểm khóa ngay trong trình duyệt, không có mục quản trị.
+- Thu hồi: bấm Thu hồi trong danh sách khóa đã cấp, rồi gửi mã các khóa đã thu hồi để ghi vào `REVOKED_KEY_IDS`; khóa đó ngừng chạy từ bản dựng sau (ứng dụng không gọi máy chủ để kiểm).
+- Giới hạn: kho mã công khai, nên người rành lập trình có thể tự dựng một bản bỏ phần kiểm khóa. Khóa chặn được việc chép bộ cài cho nhau, không chặn được người tự dựng ứng dụng từ mã nguồn.
+- Tài khoản trên máy chủ PHP (mục Quản trị máy chủ) là việc khác: dùng khi anh dựng máy chủ để chia hạn mức và giữ khóa API trên máy chủ.
+
+Các bước bật khóa:
+
+1. Trong bản Windows, ở màn đăng nhập bấm "Quản trị khóa bản quyền" (hoặc vào Cài đặt). Đặt mật khẩu quản trị (ít nhất 8 ký tự, ghi lại ở chỗ an toàn) và bấm Tạo tài khoản quản trị. Muốn dùng chung tài khoản quản trị với AI Studio PCGX thì nhập mật khẩu quản trị của AI Studio rồi bấm "Nhận file quản trị đã sao lưu" và chọn file quản trị của AI Studio (file sao lưu, hoặc `quan-tri.json` trong thư mục dữ liệu của AI Studio).
+2. Bấm Sao lưu file quản trị, cất file ra ổ khác. Mất file và mật khẩu thì không cấp thêm được khóa cho bản đang chạy.
+3. Bấm Chép khóa công khai và gửi chuỗi đó để dựng bản có bật khóa. Không gửi mật khẩu hay file quản trị.
+4. Trước khi cài bản có bật khóa, tự cấp cho mình một khóa (Cấp khóa mới) và chép ra chỗ an toàn. Quên bước này cũng không sao: màn nhập khóa có nút "Tôi là quản trị, cần cấp khóa".
+5. Cấp khóa cho người khác: ghi tên, chọn hạn nếu cần, bấm Tạo khóa, bấm Chép khóa để gửi họ.
+
 ## Thử phần phát hiện AI
 
 1. Mở mục Phát hiện AI, dán một văn bản dài trên 300 âm tiết, bấm "Phân tích văn phong (nhanh)". Phần này chạy ngay, không cần mạng.

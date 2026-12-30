@@ -3,6 +3,8 @@ import { Api } from '../lib/api';
 import { defaultServer, demoSession, saveServer, storeSession, type Session } from '../lib/session';
 import { DirectKeysForm } from '../components/DirectKeysForm';
 import { Icon, Logo } from '../components/ui';
+import { AdminKeyCard } from '../components/LicenseCards';
+import { isDesktop } from '../lib/platform';
 
 type Mode = 'account' | 'direct' | 'demo';
 
@@ -14,6 +16,7 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<Mode>('account');
+  const [keyAdmin, setKeyAdmin] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,8 +154,26 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
               </button>
             </div>
           )}
+
+          {isDesktop && (
+            <button type="button" className="link small" style={{ alignSelf: 'center' }} onClick={() => setKeyAdmin(true)}>
+              Quản trị khóa bản quyền
+            </button>
+          )}
         </div>
       </section>
+      {keyAdmin && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setKeyAdmin(false)}>
+          <div style={{ width: 780, maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="row end">
+              <button type="button" className="secondary" onClick={() => setKeyAdmin(false)}>
+                Đóng
+              </button>
+            </div>
+            <AdminKeyCard />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

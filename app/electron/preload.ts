@@ -16,4 +16,21 @@ contextBridge.exposeInMainWorld('qdv', {
   exportOpenDir: (kind: string) => ipcRenderer.invoke('qdv:export-open-dir', kind),
   storageInfo: () => ipcRenderer.invoke('qdv:storage-info'),
   storageClean: (items: string[]) => ipcRenderer.invoke('qdv:storage-clean', items),
+  copyText: (text: string) => ipcRenderer.invoke('qdv:copy-text', text),
+  license: {
+    status: () => ipcRenderer.invoke('qdv:license-status'),
+    activate: (text: string) => ipcRenderer.invoke('qdv:license-activate', text),
+    remove: () => ipcRenderer.invoke('qdv:license-remove'),
+  },
+  admin: {
+    status: () => ipcRenderer.invoke('qdv:admin-status'),
+    create: (password: string) => ipcRenderer.invoke('qdv:admin-create', password),
+    login: (password: string) => ipcRenderer.invoke('qdv:admin-login', password),
+    logout: () => ipcRenderer.invoke('qdv:admin-logout'),
+    changePassword: (oldPassword: string, newPassword: string) => ipcRenderer.invoke('qdv:admin-password', oldPassword, newPassword),
+    issue: (input: { ten: string; han: string; ghi_chu: string }) => ipcRenderer.invoke('qdv:admin-issue', input),
+    revoke: (id: string, revoked: boolean) => ipcRenderer.invoke('qdv:admin-revoke', id, revoked),
+    exportBackup: () => ipcRenderer.invoke('qdv:admin-export'),
+    importBackup: (password: string) => ipcRenderer.invoke('qdv:admin-import', password),
+  },
 });

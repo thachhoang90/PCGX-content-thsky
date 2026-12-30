@@ -7,6 +7,7 @@ import { loadBrand, saveBrand } from '../lib/reportSettings';
 import { useUi } from '../components/ui';
 import { SaveFolderSettings } from '../components/SaveFolderSettings';
 import { StorageSettings } from '../components/StorageSettings';
+import { AdminKeyCard, LicenseCard } from '../components/LicenseCards';
 
 export function SettingsScreen({ session, onLogout, onSession }: { session: Session; onLogout: () => void; onSession: (s: Session) => void }) {
   const [oldPw, setOldPw] = useState('');
@@ -55,6 +56,8 @@ export function SettingsScreen({ session, onLogout, onSession }: { session: Sess
           {session.direct ? '' : ' Máy chủ không lưu nội dung tài liệu.'}
         </p>
       </div>
+      <LicenseCard />
+      {isDesktop && <AdminKeyCard />}
       <BrandSettings />
       <SaveFolderSettings />
       <StorageSettings />
