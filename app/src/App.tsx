@@ -151,7 +151,7 @@ function MainApp() {
         <div className="brand">
           <Logo />
           <div>
-            <b>Quét đạo văn</b>
+            <b>Content Checker PCGX</b>
             <small>
               {isDesktop ? 'Bản Windows' : 'Bản web'} {appVersion}
             </small>

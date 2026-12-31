@@ -147,7 +147,7 @@ function createWindow() {
     height: 860,
     minWidth: 900,
     minHeight: 600,
-    title: 'Quét đạo văn',
+    title: `Content Checker PCGX v${app.getVersion()}`,
     autoHideMenuBar: true,
     backgroundColor: '#f4f6f9',
     webPreferences: {

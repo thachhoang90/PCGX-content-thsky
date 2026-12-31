@@ -1,7 +1,7 @@
 /** Bản 1.0.2: màn nhập khóa khi bản dựng bắt nhập khóa mà máy chưa có khóa hợp lệ. */
 import { useState, type ReactNode } from 'react';
 import { LICENSE_STATE_TEXT } from '@qdv/core';
-import { isDesktop } from '../lib/platform';
+import { appVersion, isDesktop } from '../lib/platform';
 import { ActivateForm, AdminKeyCard, useLicense } from './LicenseCards';
 import { Logo } from './ui';
 
@@ -16,8 +16,8 @@ export function LicenseGate({ children }: { children: ReactNode }) {
         <div className="row">
           <Logo size={40} />
           <div>
-            <h2 style={{ margin: 0 }}>Quét đạo văn</h2>
-            <div className="muted small">PCGX by thsky</div>
+            <h2 style={{ margin: 0 }}>Content Checker PCGX</h2>
+            <div className="muted small">Phiên bản {appVersion}, by thsky</div>
           </div>
         </div>
         <p style={{ margin: 0 }}>Anh nhập khóa bản quyền do quản trị cấp để dùng ứng dụng. Khóa không gắn với máy, dùng được trên máy khác.</p>

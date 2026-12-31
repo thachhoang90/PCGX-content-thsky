@@ -10,6 +10,10 @@ import '@fontsource/be-vietnam-pro/latin-700.css';
 import { App } from './App';
 import { UiProvider } from './components/ui';
 import './styles.css';
+import { appVersion } from './lib/platform';
+
+// Thanh tiêu đề cửa sổ (bản Windows) và thẻ trình duyệt (bản web) ghi rõ tên và số phiên bản.
+document.title = `Content Checker PCGX v${appVersion}`;
 
 createRoot(document.getElementById('root')!).render(
   <UiProvider>

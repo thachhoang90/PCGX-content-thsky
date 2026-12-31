@@ -1,8 +1,8 @@
 {
   "name": "@qdv/app",
-  "version": "1.0.2",
+  "version": "1.0.5",
   "private": true,
-  "description": "Quét đạo văn: giao diện dùng chung cho bản Windows và bản web",
+  "description": "Content Checker PCGX (quét đạo văn): giao diện dùng chung cho bản Windows và bản web",
   "author": "Hoàng Ngọc Thạch",
   "main": "dist-electron/main.cjs",
   "type": "module",
@@ -58,8 +58,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
-      "shortcutName": "Quét đạo văn",
-      "uninstallDisplayName": "Quét đạo văn"
+      "shortcutName": "Content Checker PCGX",
+      "uninstallDisplayName": "Content Checker PCGX"
     },
     "publish": [
       {

@@ -339,7 +339,7 @@ export class LicenseService {
   async importAdmin(content: unknown, password: unknown): Promise<AdminResult> {
     if (this.admin) return { ok: false, error: 'Máy này đã có tài khoản quản trị, ứng dụng không ghi đè.' };
     const file = asAdminFile(content);
-    if (!file) return { ok: false, error: 'File này không phải file quản trị của Quét đạo văn hay AI Studio PCGX.' };
+    if (!file) return { ok: false, error: 'File này không phải file quản trị của Content Checker PCGX hay AI Studio PCGX.' };
     if (typeof password !== 'string' || !password) return { ok: false, error: 'Anh nhập mật khẩu quản trị của file đó.' };
     const wait = this.tooMany();
     if (wait) return wait;

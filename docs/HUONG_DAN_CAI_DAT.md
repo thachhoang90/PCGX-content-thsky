@@ -1,4 +1,6 @@
-# Hướng dẫn cài đặt
+# Hướng dẫn cài đặt Content Checker PCGX
+
+Từ bản 1.0.5 ứng dụng đổi tên từ "Quét đạo văn" thành Content Checker PCGX và bật khóa bản quyền. Tên tệp cài đặt (QuetDaoVan-Setup) và thư mục dữ liệu (%APPDATA%\Quet Dao Van) giữ nguyên để bản cũ tự cập nhật lên được và không mất lịch sử quét.
 
 Có ba cách dùng, từ dễ đến đầy đủ:
 
@@ -137,7 +139,7 @@ Lịch sử quét xóa riêng theo mốc (cũ hơn 30, 90, 180, 365 ngày hoặc
 
 Bản Windows tự dọn tệp tạm và bộ cài cập nhật đã dùng mỗi khi mở ứng dụng (tắt được trong mục Dọn dung lượng).
 
-## Khóa bản quyền và quản trị khóa (từ bản 1.0.2)
+## Khóa bản quyền và quản trị khóa (từ bản 1.0.2, bật từ bản 1.0.5)
 
 Làm theo cách của AI Studio PCGX 1.2.6. Mục đích là hạn chế chép bộ cài cho người không được phép, không phải chặn tuyệt đối.
 

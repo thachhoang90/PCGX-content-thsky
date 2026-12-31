@@ -111,7 +111,7 @@ small{color:#5c6a72}footer{margin-top:18px;color:#5c6a72;font-size:11.5px;border
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{body{margin:0;max-width:none}}
 </style></head><body>
-<header>${logo}<div><div class="org">${esc(brand.org || 'Quét đạo văn')}</div><div class="sub">Báo cáo kiểm tra trùng lặp nội dung</div></div></header>
+<header>${logo}<div><div class="org">${esc(brand.org || 'Content Checker PCGX')}</div><div class="sub">Báo cáo kiểm tra trùng lặp nội dung</div></div></header>
 <h1>${esc(item.name)}</h1>
 <div class="meta"><b>Mã báo cáo</b><span>${esc(code)}</span><b>Thời gian quét</b><span>${esc(date)}</span>${opts.user ? `<b>Người quét</b><span>${esc(opts.user)}</span>` : ''}<b>Chế độ</b><span>${esc(MODE[d.report.mode] ?? d.report.mode)}, ${s.google} lượt Google, ${s.bing} lượt Bing, đã so ${s.pagesFetched} trang</span><b>Độ dài</b><span>${d.re.doc.tokens.key.length.toLocaleString('vi-VN')} âm tiết, đã tìm ${s.sentencesQueried}/${s.eligibleSentences} câu đủ điều kiện</span></div>
 <div class="sum"><div><div class="big" style="color:${level}">${pct(d.re.percent)}%</div><small>trùng với nội dung tìm thấy</small></div><table style="flex:1"><tbody>${kinds}<tr><td><span class="dot" style="background:#ced4da"></span>Đã loại trừ (trích dẫn, tài liệu tham khảo)</td><td class="r">${pct(d.re.percentExcluded)}%</td></tr></tbody></table></div>

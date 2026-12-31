@@ -1,4 +1,6 @@
-# Quét đạo văn
+# Content Checker PCGX
+
+Ứng dụng quét đạo văn tiếng Việt (tên cũ: Quét đạo văn, đổi tên từ bản 1.0.5).
 
 Ứng dụng kiểm tra văn bản tiếng Việt đã có trên mạng hay chưa, có bản cài Windows và bản web. Tìm trên Google (qua Serper) và Bing (qua DataForSEO), so khớp theo âm tiết, tô màu đoạn trùng theo từng nguồn.
 

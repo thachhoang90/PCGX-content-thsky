@@ -121,7 +121,7 @@ $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' :
 $apiUrl = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'ten-mien') . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/qdv-api/setup.php')), '/');
 ?><!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cài máy chủ Quét đạo văn</title>
+<title>Cài máy chủ Content Checker PCGX</title>
 <style>
 body{font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#1a2332;line-height:1.5}
 h1{font-size:22px}h2{font-size:17px;margin-top:28px}label{display:block;margin:10px 0 4px;font-weight:600}
@@ -130,7 +130,7 @@ small{color:#5b6676}button{margin-top:20px;padding:10px 18px;background:#1f6feb;
 .err{background:#fdecec;border:1px solid #f3b4b4;padding:10px 14px;border-radius:6px}.ok{background:#e9f7ef;border:1px solid #a7dcbc;padding:10px 14px;border-radius:6px}
 li.bad{color:#b42318}li.good{color:#16794b}code{background:#f1f3f6;padding:2px 5px;border-radius:4px}
 </style></head><body>
-<h1>Cài máy chủ Quét đạo văn <?= h(QDV_VERSION) ?></h1>
+<h1>Cài máy chủ Content Checker PCGX <?= h(QDV_VERSION) ?></h1>
 <?php if ($done): ?>
   <?php if ($okMsg): ?><p class="ok"><?= h($okMsg) ?></p><?php else: ?><p class="ok">Máy chủ đã được cài trước đó. Trang này không dùng lại được. Nếu muốn cài lại, xóa tệp config.php trong File Manager rồi tải lại trang.</p><?php endif; ?>
   <p>Địa chỉ máy chủ để nhập vào ứng dụng (ô Địa chỉ máy chủ ở màn hình đăng nhập):</p>

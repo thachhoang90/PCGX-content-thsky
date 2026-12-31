@@ -4,7 +4,7 @@ import { defaultServer, demoSession, saveServer, storeSession, type Session } fr
 import { DirectKeysForm } from '../components/DirectKeysForm';
 import { Icon, Logo } from '../components/ui';
 import { AdminKeyCard } from '../components/LicenseCards';
-import { isDesktop } from '../lib/platform';
+import { appVersion, isDesktop } from '../lib/platform';
 
 type Mode = 'account' | 'direct' | 'demo';
 
@@ -47,8 +47,8 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
         <div className="brand">
           <Logo size={40} />
           <div>
-            <b>Quét đạo văn</b>
-            <small>PCGX by thsky</small>
+            <b>Content Checker PCGX</b>
+            <small>Phiên bản {appVersion}, by thsky</small>
           </div>
         </div>
         <h1>Kiểm tra trùng lặp tiếng Việt trên Google, Bing và kho nội bộ</h1>
