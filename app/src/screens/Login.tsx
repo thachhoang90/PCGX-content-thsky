@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Api } from '../lib/api';
 import { defaultServer, demoSession, saveServer, storeSession, type Session } from '../lib/session';
 import { DirectKeysForm } from '../components/DirectKeysForm';
+import { ProxySettings } from '../components/ProxySettings';
 import { Icon, Logo } from '../components/ui';
 import { AdminKeyCard } from '../components/LicenseCards';
 import { appVersion, isDesktop } from '../lib/platform';
@@ -148,13 +149,24 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
 
           {mode === 'demo' && (
             <div className="stack">
-              <div className="card tint small">Có sẵn một văn bản mẫu về sốt xuất huyết ở trẻ để thử toàn bộ quy trình: quét, xem báo cáo, so hai cột, xuất PDF, Word.</div>
+              <div className="card tint small">
+                Có sẵn một văn bản mẫu về sốt xuất huyết ở trẻ để thử toàn bộ quy trình: quét, xem báo cáo, so hai cột, xuất PDF, Word. Dùng thử chỉ so với 5 trang mẫu trong
+                ứng dụng, không tìm trên mạng, nên bài thật sẽ ra 0%. Muốn quét thật, chọn thẻ Khóa API riêng.
+              </div>
               <button className="primary big" onClick={() => onLogin(demoSession())}>
                 Vào dùng thử
               </button>
             </div>
           )}
 
+          {isDesktop && (
+            <details className="small">
+              <summary style={{ cursor: 'pointer' }}>Mạng cơ quan bắt đi qua proxy?</summary>
+              <div style={{ marginTop: 8 }}>
+                <ProxySettings compact />
+              </div>
+            </details>
+          )}
           {isDesktop && (
             <button type="button" className="link small" style={{ alignSelf: 'center' }} onClick={() => setKeyAdmin(true)}>
               Quản trị khóa bản quyền

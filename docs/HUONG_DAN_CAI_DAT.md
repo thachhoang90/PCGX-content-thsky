@@ -20,6 +20,20 @@ Có ba cách dùng, từ dễ đến đầy đủ:
 1. Đăng ký tại serper.dev, có lượt dùng miễn phí ban đầu. [CẦN KIỂM CHỨNG số lượt và hạn dùng trên trang của họ]
 2. Vào mục API Key, sao chép khóa.
 
+### Brave Search (nguồn dự phòng khi Serper chưa có khóa hoặc hết lượt, từ bản 1.0.6)
+
+Khi Serper chưa có khóa, hết lượt hoặc báo lỗi, ứng dụng tự chuyển sang Brave Search và ghi rõ trên báo cáo đã dùng nguồn nào. Không có Serper thì Brave là nguồn tìm chính.
+
+1. Đăng ký tại api-dashboard.search.brave.com (Brave Search API), chọn gói Search. Theo trang giá của Brave (xem ngày 01/01/2027): 5 USD cho 1.000 lượt, mỗi tháng tặng 5 USD tín dụng, tức khoảng 1.000 lượt miễn phí mỗi tháng. Brave có thể đòi thêm thẻ thanh toán khi đăng ký. [CẦN KIỂM CHỨNG khi đăng ký: cách tính tín dụng miễn phí và điều kiện thẻ]
+2. Vào mục API Keys, tạo khóa và sao chép.
+3. Nhập khóa:
+   - Chế độ khóa riêng: ô "Khóa Brave Search" ở màn đăng nhập (thẻ Khóa API riêng) hoặc Cài đặt > Khóa riêng.
+   - Máy chủ StableHost: Quản trị > Khóa API > "Khóa Brave Search (dự phòng)".
+
+Điều khoản của Brave chỉ cho lưu tạm kết quả tìm kiếm, nên ứng dụng không đưa kết quả Brave vào bộ nhớ đệm 30 ngày như Serper: tìm lại cùng câu sẽ tốn lượt lại. Bản web có thể không gọi thẳng được Brave (dịch vụ có thể chặn gọi từ trang web) [CẦN KIỂM CHỨNG]; khi đó dùng bản Windows hoặc máy chủ.
+
+Không dùng cách cào trực tiếp trang kết quả Google hay Bing: trái điều khoản của họ, hay bị chặn bằng captcha, và có thể làm IP mạng cơ quan bị chặn. Google Custom Search API và Bing Search API chính thức đã ngừng nhận khách mới hoặc đã đóng, nên không dùng được làm nguồn dự phòng.
+
 ### DataForSEO (kết quả Bing, dự phòng, có thể bỏ qua lúc đầu)
 
 1. Đăng ký tại dataforseo.com.
@@ -32,7 +46,7 @@ Dùng cho: xác nhận câu nghi viết lại, đọc PDF chụp thành chữ, n
 ## Cách 2: chạy thử bằng khóa riêng
 
 1. Mở ứng dụng, ở màn đăng nhập chọn thẻ "Khóa API riêng".
-2. Dán khóa Serper (và DataForSEO, KingOfAPI nếu có), bấm "Bắt đầu dùng".
+2. Dán khóa Serper hoặc khóa Brave Search, hoặc cả hai (và DataForSEO, KingOfAPI nếu có), bấm "Bắt đầu dùng".
 3. Quét như bình thường. Mỗi câu được tìm tốn một lượt Serper của anh. Số lượt đã dùng trong tháng hiện ở mục Cài đặt.
 
 Khác nhau giữa hai bản:
@@ -104,6 +118,29 @@ Trong kho GitHub: Settings > Secrets and variables > Actions > tab Variables > N
 ### Sao lưu
 
 Dữ liệu trên máy chủ chỉ gồm tài khoản, nhật ký dùng và bộ nhớ đệm tìm kiếm. Sao lưu bằng cPanel > Backup > tải bản sao cơ sở dữ liệu MySQL, và tải về tệp `qdv-api/config.php` (chứa mật khẩu và khóa, cất ở nơi an toàn).
+
+## Quét theo phân đoạn (từ bản 1.0.6)
+
+Ở màn Quét mới, bật "Quét theo phân đoạn" rồi chọn:
+
+- Theo câu: tìm từng câu từ 8 âm tiết trở lên. Khó sót đoạn chép ngắn nằm lẫn trong bài, nhưng tốn lượt nhiều nhất (tối đa một lượt mỗi câu).
+- Theo đoạn: mỗi đoạn văn tìm câu đặc trưng nhất, đoạn dài tìm 2 đến 3 câu. Ít lượt hơn.
+
+Câu nào đã được một trang nguồn phủ thì bỏ qua, nên bài chép nguyên một bài báo chỉ tốn vài lượt đầu. Báo cáo có mục "Các cụm đã tìm trên mạng" liệt kê từng cụm, công cụ đã dùng và số kết quả; danh sách nguồn có link bài trùng để mở ra so.
+
+Lưu ý: chế độ Dùng thử chỉ so với 5 trang mẫu trong ứng dụng, không tìm trên mạng. Bài thật quét ở chế độ Dùng thử luôn ra 0%.
+
+## Mạng cơ quan dùng proxy (bản Windows, từ bản 1.0.6)
+
+Cài đặt > Mạng và proxy (hoặc dòng "Mạng cơ quan bắt đi qua proxy?" ở màn đăng nhập):
+
+1. Bật "Dùng proxy cho ứng dụng".
+2. Nhập proxy, mỗi dòng một proxy, dạng `máy:cổng`, ví dụ `10.0.0.1:3128`. Có thể thêm `http://`, `https://`, `socks5://` ở đầu, và `tên:mật khẩu@` nếu proxy cần đăng nhập.
+3. Bấm "Kiểm tra kết nối" để thử từng proxy, rồi "Lưu".
+
+Có nhiều proxy thì ứng dụng dùng proxy đầu tiên, chỉ chuyển sang proxy sau khi proxy trước không kết nối được. Ô "Khi mọi proxy đều không kết nối được thì đi thẳng ra mạng" để tắt nếu mạng cơ quan bắt buộc qua proxy. Mật khẩu proxy được mã hóa bằng tài khoản Windows. Tắt công tắc thì ứng dụng dùng cài đặt mạng của Windows như trước.
+
+Proxy chỉ để đi qua mạng cơ quan. Ứng dụng không xoay vòng proxy để né captcha của Google, Bing: ứng dụng tìm qua API chính thức (Serper, Brave, DataForSEO) nên không gặp captcha. Bản web dùng proxy của trình duyệt và máy tính.
 
 ## Chi phí theo dõi ở đâu
 

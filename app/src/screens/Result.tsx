@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { hostOf, recomputeReport, type MatchKind, type SourceResult } from '@qdv/core';
+import { hostOf, recomputeReport, searchSummary, type MatchKind, type SourceResult } from '@qdv/core';
 import type { HistoryItem } from '../lib/history';
 import type { Session } from '../lib/session';
 import { openExternal } from '../lib/platform';
@@ -179,7 +179,7 @@ export function ResultScreen({
               ))}
             </div>
             <div className="muted small">
-              {s.google} lượt Google, {s.bing} lượt Bing, đã so {s.pagesFetched} trang
+              {searchSummary(s)}, đã so {s.pagesFetched} trang
               {s.pagesFailed ? `, ${s.pagesFailed} trang không tải được nên so bằng đoạn trích` : ''}. Đã tìm {s.sentencesQueried}/{s.eligibleSentences} câu đủ điều kiện
               {s.paraphraseGray ? `, ${s.paraphraseGray} câu nghi viết lại (${s.paraphraseConfirmed ?? 0} được mô hình xác nhận)` : ''}. Đã loại trừ là phần trích dẫn và tài liệu tham khảo, không tính vào tỷ lệ.
             </div>
@@ -191,6 +191,21 @@ export function ResultScreen({
           </div>
         ))}
         {s.stoppedByBudget && <div className="warn">Quét dừng sớm vì hết hạn mức lượt tìm. Kết quả chỉ tính trên phần đã tìm.</div>}
+        {!!report.queries?.length && (
+          <details className="card" style={{ padding: '10px 16px' }}>
+            <summary className="small" style={{ cursor: 'pointer' }}>
+              <b>Các cụm đã tìm trên mạng ({report.queries.length})</b>
+              <span className="muted"> · {report.queries.filter((q) => q.hits > 0).length} cụm có kết quả</span>
+            </summary>
+            <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 22, maxHeight: 320, overflow: 'auto' }}>
+              {report.queries.slice(0, 400).map((q, i) => (
+                <li key={i} style={{ marginBottom: 3 }}>
+                  {q.text} <span className="muted">· {q.engine === 'bing' ? 'Bing' : q.engine === 'brave' ? 'Brave' : 'Google'}, {q.hits ? `${q.hits} kết quả` : 'không có kết quả'}</span>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
 
         <div className="result-grid">
           <div className="card">
@@ -341,7 +356,7 @@ function SourceRow({
           {local ? 'Kho nội bộ' : hostOf(src.url)} · {sourceSyllables(src)} âm tiết{ignored ? ' · đã bỏ qua' : ''}
         </div>
         <div className="row" style={{ gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
-          {local ? <span className="tag c">Kho nội bộ</span> : <span className="tag">{src.engine === 'bing' ? 'Bing' : 'Google'}</span>}
+          {local ? <span className="tag c">Kho nội bộ</span> : <span className="tag">{src.engine === 'bing' ? 'Bing' : src.engine === 'brave' ? 'Brave' : 'Google'}</span>}
           {src.confidence === 'low' && <span className="tag w">Chỉ so đoạn trích</span>}
         </div>
         <div className="acts">

@@ -400,3 +400,107 @@ describe('chọn cụm truy vấn bằng mô hình', () => {
     expect(r.percent).toBeGreaterThan(95);
   });
 });
+
+describe('quét theo phân đoạn và nguồn tìm dự phòng (1.0.6)', () => {
+  const COPIED = 'Sau khi tiêm, trẻ có thể sốt nhẹ, quấy khóc hoặc sưng đỏ tại chỗ tiêm trong một đến hai ngày.';
+  // Một câu chép nằm lẫn giữa đoạn tự viết dài: lấy mẫu theo khối dễ bỏ sót
+  const DOC_ONE_SENTENCE = `${ORIGINAL_PARAGRAPH} ${COPIED} ${ORIGINAL_PARAGRAPH_2}`;
+  const base = (web: ReturnType<typeof createMockWeb>, extra = {}) => ({
+    mode: 'fast' as const,
+    engines: { google: true, bing: false },
+    search: web.search,
+    fetchPage: web.fetchPage,
+    ...extra,
+  });
+
+  it('theo câu: tìm mọi câu đủ điều kiện, bắt được câu chép lẻ mà lấy mẫu bỏ sót', async () => {
+    const doc = prepare(DOC_ONE_SENTENCE);
+    const eligible = scoreSentences(doc).filter((s) => s.eligible).length;
+    const normal = await scanWeb(DOC_ONE_SENTENCE, base(createMockWeb(CORPUS)));
+    expect(normal.sources.map((s) => s.url)).not.toContain(PAGE_B.url);
+    const web = createMockWeb(CORPUS);
+    const r = await scanWeb(DOC_ONE_SENTENCE, base(web, { segment: 'sentence' }));
+    expect(r.sources.map((s) => s.url)).toContain(PAGE_B.url);
+    expect(r.stats.google).toBe(eligible);
+    expect(r.stats.segment).toBe('sentence');
+    // có link bài trùng để so
+    expect(r.sources.find((s) => s.url === PAGE_B.url)?.segments.length).toBeGreaterThan(0);
+  });
+
+  it('theo câu: bài chép nguyên một nguồn vẫn tốn ít lượt vì câu đã phủ được bỏ qua', async () => {
+    const r = await scanWeb(DOC_VERBATIM_A, base(createMockWeb(CORPUS), { segment: 'sentence' }));
+    const eligible = scoreSentences(prepare(DOC_VERBATIM_A)).filter((s) => s.eligible).length;
+    expect(r.percent).toBeGreaterThan(95);
+    expect(r.stats.google).toBeLessThan(eligible);
+  });
+
+  it('theo đoạn: mỗi đoạn ngắn một truy vấn, đoạn dài thêm truy vấn', async () => {
+    const doc = prepare(DOC_MIXED);
+    const paras = new Set(doc.sentences.map((s) => s.para)).size;
+    const est = estimateQueries(doc, 'standard', false, 'paragraph');
+    expect(est.google.max).toBeGreaterThanOrEqual(paras);
+    expect(est.google.max).toBeLessThanOrEqual(paras * 3);
+    const r = await scanWeb(DOC_MIXED, base(createMockWeb(CORPUS), { segment: 'paragraph', mode: 'standard' }));
+    const urls = r.sources.map((s) => s.url);
+    expect(urls).toContain(PAGE_A.url);
+    expect(urls).toContain(PAGE_B.url);
+    const est2 = estimateQueries(doc, 'standard', false, 'sentence');
+    expect(est2.google.max).toBeGreaterThanOrEqual(est.google.max);
+  });
+
+  it('theo câu: câu Google không ra kết quả thì gửi đúng câu đó sang Bing', async () => {
+    const web = createMockWeb(CORPUS);
+    const r = await scanWeb(DOC_BING_ONLY, base(web, { segment: 'sentence', engines: { google: true, bing: true } }));
+    expect(r.sources.map((s) => s.url)).toContain(PAGE_E.url);
+    expect(r.stats.bing).toBeGreaterThan(0);
+    const bingQ = web.calls.filter((c) => c.engine === 'bing').map((c) => c.q);
+    const googleQ = web.calls.filter((c) => c.engine === 'google').map((c) => c.q);
+    for (const q of bingQ) expect(googleQ).toContain(q);
+  });
+
+  const providerError = (msg: string) => Object.assign(new Error(msg), { name: 'ProviderError' });
+
+  it('Google lỗi hoặc hết lượt: tự chuyển sang Brave, báo rõ nguồn đã dùng', async () => {
+    const web = createMockWeb(CORPUS);
+    const search: typeof web.search = async (engine, queries, signal) => {
+      if (engine === 'google') throw providerError('Serper hết lượt');
+      return web.search(engine, queries, signal);
+    };
+    const r = await scanWeb(DOC_VERBATIM_A, base(web, { search, engines: { google: true, bing: false, brave: true }, segment: 'sentence' }));
+    expect(r.percent).toBeGreaterThan(95);
+    expect(r.stats.switchedToBrave).toBe(true);
+    expect(r.stats.brave).toBeGreaterThan(0);
+    expect(r.stats.google).toBe(0);
+    expect(r.sources[0].engine).toBe('brave');
+    expect(r.queries.every((q) => q.engine === 'brave')).toBe(true);
+    expect(r.warnings.join(' ')).toMatch(/Brave/);
+  });
+
+  it('không có Google thì Brave là nguồn tìm chính', async () => {
+    const web = createMockWeb(CORPUS);
+    const r = await scanWeb(DOC_MIXED, base(web, { engines: { google: false, bing: false, brave: true }, mode: 'deep' }));
+    expect(r.sources.map((s) => s.url)).toContain(PAGE_A.url);
+    expect(web.calls.every((c) => c.engine === 'brave')).toBe(true);
+    expect(r.stats.switchedToBrave).toBeFalsy();
+  });
+
+  it('Google lỗi, không có nguồn dự phòng: báo lỗi thay vì ra 0% im lặng', async () => {
+    const web = createMockWeb(CORPUS);
+    const search: typeof web.search = async () => {
+      throw providerError('Chưa nhập khóa Serper');
+    };
+    await expect(scanWeb(DOC_VERBATIM_A, base(web, { search }))).rejects.toThrow(/Serper/);
+  });
+
+  it('Google lỗi, còn Bing: tìm trên Bing và ghi cảnh báo', async () => {
+    const web = createMockWeb(CORPUS);
+    const search: typeof web.search = async (engine, queries, signal) => {
+      if (engine === 'google') throw providerError('Serper trả lỗi 403');
+      return web.search(engine, queries, signal);
+    };
+    const r = await scanWeb(DOC_VERBATIM_A, base(web, { search, engines: { google: true, bing: true } }));
+    expect(r.stats.bing).toBeGreaterThan(0);
+    expect(r.percent).toBeGreaterThan(95);
+    expect(r.warnings.join(' ')).toMatch(/Bing/);
+  });
+});

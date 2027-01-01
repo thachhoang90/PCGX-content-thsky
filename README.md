@@ -2,7 +2,7 @@
 
 Ứng dụng quét đạo văn tiếng Việt (tên cũ: Quét đạo văn, đổi tên từ bản 1.0.5).
 
-Ứng dụng kiểm tra văn bản tiếng Việt đã có trên mạng hay chưa, có bản cài Windows và bản web. Tìm trên Google (qua Serper) và Bing (qua DataForSEO), so khớp theo âm tiết, tô màu đoạn trùng theo từng nguồn.
+Ứng dụng kiểm tra văn bản tiếng Việt đã có trên mạng hay chưa, có bản cài Windows và bản web. Tìm trên Google (qua Serper), Brave Search (dự phòng, từ 1.0.6) và Bing (qua DataForSEO), so khớp theo âm tiết, tô màu đoạn trùng theo từng nguồn. Có chế độ quét theo phân đoạn (từng câu hoặc từng đoạn) và proxy cho mạng cơ quan ở bản Windows.
 
 ## Cấu trúc
 
@@ -28,7 +28,7 @@ npm -w worker run dev       # chạy máy chủ Cloudflare thử trên máy (htt
 bash server-php/test.sh     # chạy thử máy chủ PHP với SQLite và kết quả tìm kiếm giả lập
 ```
 
-Chạy thử không cần tài khoản: mở ứng dụng, chọn thẻ "Dùng thử" rồi bấm "Vào dùng thử". Quét thật không cần máy chủ: chọn thẻ "Khóa API riêng" và nhập khóa Serper.
+Chạy thử không cần tài khoản: mở ứng dụng, chọn thẻ "Dùng thử" rồi bấm "Vào dùng thử". Quét thật không cần máy chủ: chọn thẻ "Khóa API riêng" và nhập khóa Serper hoặc khóa Brave Search. Chế độ Dùng thử chỉ so với trang mẫu, không tìm trên mạng.
 
 Kế hoạch nâng cấp theo đợt: xem [docs/KE_HOACH_NANG_CAP.md](docs/KE_HOACH_NANG_CAP.md).
 

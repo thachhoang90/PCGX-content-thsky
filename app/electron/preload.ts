@@ -17,6 +17,11 @@ contextBridge.exposeInMainWorld('qdv', {
   storageInfo: () => ipcRenderer.invoke('qdv:storage-info'),
   storageClean: (items: string[]) => ipcRenderer.invoke('qdv:storage-clean', items),
   copyText: (text: string) => ipcRenderer.invoke('qdv:copy-text', text),
+  proxy: {
+    get: () => ipcRenderer.invoke('qdv:proxy-get'),
+    set: (patch: Record<string, unknown>) => ipcRenderer.invoke('qdv:proxy-set', patch),
+    test: (lines?: string[]) => ipcRenderer.invoke('qdv:proxy-test', lines),
+  },
   license: {
     status: () => ipcRenderer.invoke('qdv:license-status'),
     activate: (text: string) => ipcRenderer.invoke('qdv:license-activate', text),

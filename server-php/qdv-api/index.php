@@ -178,7 +178,7 @@ function cache_key(string $engine, string $q): string
 function search_route(array $u): void
 {
     $b = req_body();
-    $engine = ($b['engine'] ?? '') === 'bing' ? 'bing' : (($b['engine'] ?? '') === 'google' ? 'google' : null);
+    $engine = in_array($b['engine'] ?? '', ['google', 'bing', 'brave'], true) ? $b['engine'] : null;
     if (!$engine) throw new HttpError(400, 'bad_engine', 'Công cụ tìm kiếm không hợp lệ');
     $c = cfg();
     $maxBatch = (int) ($c['max_batch'] ?? 10);
@@ -190,11 +190,15 @@ function search_route(array $u): void
 
     $ttl = (int) ($c['cache_days'] ?? 30) * 86400000;
     $now = now_ms();
+    // Điều khoản Brave chỉ cho lưu tạm kết quả, nên kết quả Brave không vào bộ nhớ đệm
+    $useCache = $engine !== 'brave';
     $keys = array_map(function ($x) use ($engine) { return cache_key($engine, $x); }, $queries);
     $cached = [];
     $ph = implode(',', array_fill(0, count($keys), '?'));
-    foreach (q("SELECT ckey, results, created_at FROM search_cache WHERE ckey IN ($ph)", $keys)->fetchAll() as $r) {
-        if ($now - (int) $r['created_at'] < $ttl) $cached[$r['ckey']] = json_decode($r['results'], true) ?: [];
+    if ($useCache) {
+        foreach (q("SELECT ckey, results, created_at FROM search_cache WHERE ckey IN ($ph)", $keys)->fetchAll() as $r) {
+            if ($now - (int) $r['created_at'] < $ttl) $cached[$r['ckey']] = json_decode($r['results'], true) ?: [];
+        }
     }
     $miss = [];
     foreach ($keys as $i => $k) if (!array_key_exists($k, $cached)) $miss[] = $i;
@@ -228,11 +232,11 @@ function search_route(array $u): void
     $billed = count($miss) - $failed;
     $pdo = db();
     $pdo->beginTransaction();
-    foreach ($okIdx as $i) {
+    foreach ($useCache ? $okIdx : [] as $i) {
         q('REPLACE INTO search_cache (ckey, engine, results, created_at) VALUES (?, ?, ?, ?)',
             [$keys[$i], $engine, json_encode($results[$i], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now]);
     }
-    $price = (float) ($engine === 'google' ? ($c['price_google'] ?? 0.001) : ($c['price_bing'] ?? 0.002));
+    $price = (float) ($engine === 'google' ? ($c['price_google'] ?? 0.001) : ($engine === 'brave' ? ($c['price_brave'] ?? 0.005) : ($c['price_bing'] ?? 0.002)));
     q('INSERT INTO usage_log (user_id, ts, month, kind, engine, scan_id, billed, cached, cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
         $u['id'], $now, month_str(), 'search', $engine,
         is_string($b['scanId'] ?? null) ? mb_cut($b['scanId'], 64) : null,

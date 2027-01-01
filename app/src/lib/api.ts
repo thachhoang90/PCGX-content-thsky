@@ -1,5 +1,5 @@
 /** Gọi máy chủ: bản PHP trên hosting (StableHost) hoặc bản Cloudflare Worker, cùng giao tiếp. */
-import type { SearchHit } from '@qdv/core';
+import type { Engine, SearchHit } from '@qdv/core';
 
 export interface PublicUser {
   id: number;
@@ -18,13 +18,15 @@ export interface MeResponse {
   user: PublicUser;
   usage: { month: string; used: number; remaining: number | null };
   exclusions: string[];
-  providers: { mock: boolean; google: boolean; bing: boolean };
+  /** brave: Brave Search API, nguồn dự phòng khi Serper không có khóa, hết lượt hoặc lỗi (từ 1.0.6) */
+  providers: { mock: boolean; google: boolean; bing: boolean; brave?: boolean };
   llm: { configured: boolean; confirm: boolean; ocr: boolean; query?: boolean };
   serverVersion: string;
 }
 
 export type KeyName =
   | 'serper_key'
+  | 'brave_key'
   | 'dataforseo_login'
   | 'dataforseo_password'
   | 'kingofapi_key'
@@ -47,7 +49,9 @@ export class ApiError extends Error {
     message: string,
   ) {
     super(message);
-    this.name = code === 'quota_exceeded' ? 'QuotaError' : 'ApiError';
+    // QuotaError: hết hạn mức của tài khoản trong ứng dụng. ProviderError: dịch vụ tìm kiếm chưa có khóa, hết lượt hoặc lỗi,
+    // bộ quét sẽ chuyển sang nguồn dự phòng nếu có.
+    this.name = code === 'quota_exceeded' ? 'QuotaError' : code === 'provider_error' ? 'ProviderError' : 'ApiError';
   }
 }
 
@@ -99,7 +103,7 @@ export class Api {
   changePassword(oldPassword: string, newPassword: string) {
     return this.call<{ ok: true }>('/auth/password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
   }
-  search(engine: 'google' | 'bing', queries: string[], mode: string, scanId: string, signal?: AbortSignal) {
+  search(engine: Engine, queries: string[], mode: string, scanId: string, signal?: AbortSignal) {
     return this.call<{ results: SearchHit[][]; billed: number; cached: number; failed: number }>('/search', {
       method: 'POST',
       body: JSON.stringify({ engine, queries, mode, scanId }),

@@ -1,6 +1,6 @@
 {
   "name": "@qdv/app",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "Content Checker PCGX (quét đạo văn): giao diện dùng chung cho bản Windows và bản web",
   "author": "Hoàng Ngọc Thạch",

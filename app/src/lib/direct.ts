@@ -1,17 +1,19 @@
 /**
- * Chế độ dùng khóa riêng: ứng dụng gọi thẳng Serper, DataForSEO, KingOfAPI bằng khóa người dùng nhập,
+ * Chế độ dùng khóa riêng: ứng dụng gọi thẳng Serper, Brave Search, DataForSEO, KingOfAPI bằng khóa người dùng nhập,
  * không cần máy chủ. Dùng để chạy thử quét thật trước khi dựng máy chủ.
  *
  * Bản Windows gọi qua tiến trình chính (không bị chặn CORS), khóa được mã hóa bằng tài khoản Windows.
  * Bản web gọi thẳng từ trình duyệt: dịch vụ nào không cho phép (CORS) sẽ báo lỗi rõ ràng,
  * và bản web không tải được trang nguồn nên chỉ so được đoạn trích của kết quả tìm kiếm.
  */
-import type { SearchHit } from '@qdv/core';
+import type { Engine, SearchHit } from '@qdv/core';
 import { Api, ApiError, type MeResponse } from './api';
 import { isDesktop } from './platform';
 
 export interface DirectKeys {
   serper: string;
+  /** Brave Search API: nguồn dự phòng khi Serper chưa có khóa, hết lượt hoặc lỗi (từ 1.0.6) */
+  brave: string;
   dfsLogin: string;
   dfsPassword: string;
   koaKey: string;
@@ -23,6 +25,7 @@ export interface DirectKeys {
 
 export const emptyKeys = (): DirectKeys => ({
   serper: '',
+  brave: '',
   dfsLogin: '',
   dfsPassword: '',
   koaKey: '',
@@ -86,7 +89,8 @@ interface HttpReq {
 async function http(req: HttpReq, service: string, signal?: AbortSignal): Promise<{ status: number; body: string }> {
   if (isDesktop) {
     const r = await window.qdv!.apiCall(req);
-    if (r.status === 0) throw new ApiError(0, 'network', `Không gọi được ${service}. Kiểm tra mạng.`);
+    // provider_error: bộ quét chuyển sang nguồn tìm dự phòng (nếu có) khi một dịch vụ không gọi được
+    if (r.status === 0) throw new ApiError(0, 'provider_error', `Không gọi được ${service}. Kiểm tra mạng hoặc proxy.`);
     return r;
   }
   try {
@@ -96,7 +100,7 @@ async function http(req: HttpReq, service: string, signal?: AbortSignal): Promis
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError(
       0,
-      'cors',
+      'provider_error',
       `Trình duyệt không gọi thẳng được ${service} (dịch vụ chặn gọi từ trang web, hoặc mất mạng). Hãy dùng bản Windows, hoặc dựng máy chủ trên StableHost cho bản web.`,
     );
   }
@@ -141,6 +145,75 @@ async function dataforseo(k: DirectKeys, q: string, signal?: AbortSignal): Promi
   const task = d.tasks?.[0];
   if (!task || (task.status_code && task.status_code >= 40000)) throw new ApiError(502, 'provider_error', `DataForSEO: ${task?.status_message ?? 'không có kết quả'}`);
   return (task.result?.[0]?.items ?? []).filter((i) => i.type === 'organic' && i.url).map((i) => ({ url: i.url!, title: i.title ?? '', snippet: i.description ?? '' }));
+}
+
+/** Bỏ thẻ HTML (Brave tô đậm chữ khớp bằng <strong>) và giải mã vài thực thể thường gặp. */
+export function stripTags(s: string): string {
+  return s
+    .replace(/<[^>]*>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+}
+
+interface BraveResponse {
+  web?: { results?: Array<{ url?: string; title?: string; description?: string; extra_snippets?: string[] }> };
+}
+
+/** Đổi kết quả Brave sang dạng chung. Đoạn trích thêm (extra_snippets) được nối vào để so khớp tốt hơn. */
+export function parseBrave(body: string): SearchHit[] {
+  const d = JSON.parse(body) as BraveResponse;
+  return (d.web?.results ?? [])
+    .filter((o) => o.url && /^https?:\/\//i.test(o.url))
+    .slice(0, 10)
+    .map((o) => ({
+      url: o.url!,
+      title: stripTags(o.title ?? ''),
+      snippet: stripTags([o.description ?? '', ...(o.extra_snippets ?? []).slice(0, 3)].filter(Boolean).join(' … ')),
+    }));
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Brave Search API (tài liệu: api-dashboard.search.brave.com, kiểm 01/01/2027): GET /res/v1/web/search,
+ * khóa ở tiêu đề X-Subscription-Token, q tối đa 600 ký tự, 75 từ. Tiếng Việt: search_lang=vi, country=ALL
+ * (danh sách quốc gia của Brave chưa thấy VN). Nếu Brave không nhận search_lang thì gửi lại không có tham số này.
+ * Quá tải (429) thì chờ rồi thử lại một lần.
+ */
+async function brave(k: DirectKeys, q: string, signal?: AbortSignal): Promise<SearchHit[]> {
+  const go = (lang: boolean) => {
+    const u = new URL('https://api.search.brave.com/res/v1/web/search');
+    u.searchParams.set('q', q);
+    u.searchParams.set('count', '10');
+    u.searchParams.set('country', 'ALL');
+    if (lang) u.searchParams.set('search_lang', 'vi');
+    u.searchParams.set('safesearch', 'off');
+    u.searchParams.set('spellcheck', '0');
+    return http({ url: u.toString(), method: 'GET', headers: { Accept: 'application/json', 'X-Subscription-Token': k.brave } }, 'Brave Search', signal);
+  };
+  let r = await go(true);
+  if (r.status === 422) r = await go(false);
+  if (r.status === 429) {
+    await sleep(1200);
+    r = await go(true);
+  }
+  if (r.status < 200 || r.status >= 300) {
+    let detail = '';
+    try {
+      const e = JSON.parse(r.body) as { error?: { code?: string; detail?: string } };
+      if (e.error?.code === 'QUOTA_LIMITED') detail = ' (hết lượt hoặc hết tín dụng tháng này)';
+      else if (e.error?.code === 'SUBSCRIPTION_TOKEN_INVALID') detail = ' (khóa không đúng)';
+      else if (e.error?.code === 'RATE_LIMITED') detail = ' (gửi quá nhanh, thử lại sau)';
+    } catch {
+      /* bỏ qua */
+    }
+    throw new ApiError(502, 'provider_error', `Brave Search trả lỗi ${r.status}${detail || authHint(r.status)}`);
+  }
+  return parseBrave(r.body);
 }
 
 const koaBase = (k: DirectKeys) => (k.koaBase || 'https://kingofapi.store/v1').replace(/\/+$/, '');
@@ -217,20 +290,20 @@ export function clearSearchCache() {
 const cacheKey = (engine: string, q: string) => `${engine}|${q.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()}`;
 const month = () => new Date().toISOString().slice(0, 7);
 
-export function directUsage(): { month: string; google: number; bing: number; llm: number } {
+export function directUsage(): { month: string; google: number; bing: number; brave: number; llm: number } {
   try {
     const u = JSON.parse(localStorage.getItem(USAGE_KEY) || 'null');
-    if (u && u.month === month()) return u;
+    if (u && u.month === month()) return { brave: 0, ...u };
   } catch {
     /* bỏ qua */
   }
-  return { month: month(), google: 0, bing: 0, llm: 0 };
+  return { month: month(), google: 0, bing: 0, brave: 0, llm: 0 };
 }
 
-function addUsage(kind: 'google' | 'bing' | 'llm', n: number) {
+function addUsage(kind: 'google' | 'bing' | 'brave' | 'llm', n: number) {
   if (!n) return;
   const u = directUsage();
-  u[kind] += n;
+  u[kind] = (u[kind] ?? 0) + n;
   localStorage.setItem(USAGE_KEY, JSON.stringify(u));
 }
 
@@ -257,9 +330,9 @@ export class DirectApi extends Api {
         createdAt: 0,
         lastLoginAt: null,
       },
-      usage: { month: u.month, used: u.google + u.bing, remaining: null },
+      usage: { month: u.month, used: u.google + u.bing + u.brave, remaining: null },
       exclusions: [],
-      providers: { mock: false, google: !!k.serper, bing: !!(k.dfsLogin && k.dfsPassword) },
+      providers: { mock: false, google: !!k.serper, bing: !!(k.dfsLogin && k.dfsPassword), brave: !!k.brave },
       llm: { configured: llm, confirm: llm && !!k.modelConfirm, ocr: llm && !!k.modelOcr, query: llm && !!(k.modelQuery || k.modelConfirm) },
       serverVersion: 'không dùng máy chủ',
     };
@@ -275,36 +348,45 @@ export class DirectApi extends Api {
       case '/me':
         return this.me_() as T;
       case '/search': {
-        const engine = body.engine === 'bing' ? 'bing' : 'google';
+        const engine: Engine = body.engine === 'bing' ? 'bing' : body.engine === 'brave' ? 'brave' : 'google';
         const queries = (body.queries as unknown[]).map((q) => String(q).slice(0, 300));
-        const cache = cacheLoad();
+        // Điều khoản Brave chỉ cho lưu tạm kết quả để chạy ứng dụng, nên không đưa kết quả Brave vào bộ nhớ đệm 30 ngày
+        const useCache = engine !== 'brave';
+        const cache = useCache ? cacheLoad() : {};
         const ttl = CACHE_DAYS * 86400000;
         const results: SearchHit[][] = queries.map(() => []);
         const miss: number[] = [];
         queries.forEach((q, i) => {
-          const c = cache[cacheKey(engine, q)];
+          const c = useCache ? cache[cacheKey(engine, q)] : undefined;
           if (c && Date.now() - c.t < ttl) results[i] = c.r;
           else miss.push(i);
         });
-        const fn = engine === 'google' ? serper : dataforseo;
+        const fn = engine === 'google' ? serper : engine === 'brave' ? brave : dataforseo;
         if (engine === 'google' && !k.serper) throw new ApiError(503, 'provider_error', 'Chưa nhập khóa Serper');
+        if (engine === 'brave' && !k.brave) throw new ApiError(503, 'provider_error', 'Chưa nhập khóa Brave Search');
         if (engine === 'bing' && !(k.dfsLogin && k.dfsPassword)) throw new ApiError(503, 'provider_error', 'Chưa nhập tài khoản DataForSEO');
         let failed = 0;
         let lastErr: unknown = null;
+        // Brave: gửi lần lượt 2 truy vấn một lúc để không vượt giới hạn tốc độ; các dịch vụ khác gửi cùng lúc
+        const limit = engine === 'brave' ? 2 : miss.length;
+        let next = 0;
         await Promise.all(
-          miss.map(async (i) => {
-            try {
-              results[i] = await fn(k, queries[i], signal);
-              cache[cacheKey(engine, queries[i])] = { t: Date.now(), r: results[i] };
-            } catch (e) {
-              if ((e as Error).name === 'AbortError') throw e;
-              failed++;
-              lastErr = e;
+          Array.from({ length: Math.min(limit, miss.length) }, async () => {
+            while (next < miss.length) {
+              const i = miss[next++];
+              try {
+                results[i] = await fn(k, queries[i], signal);
+                if (useCache) cache[cacheKey(engine, queries[i])] = { t: Date.now(), r: results[i] };
+              } catch (e) {
+                if ((e as Error).name === 'AbortError') throw e;
+                failed++;
+                lastErr = e;
+              }
             }
           }),
         );
         if (miss.length && failed === miss.length && lastErr) throw lastErr;
-        cacheSave(cache);
+        if (useCache) cacheSave(cache);
         addUsage(engine, miss.length - failed);
         return { results, billed: miss.length - failed, cached: queries.length - miss.length, failed } as T;
       }

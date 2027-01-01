@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { repo } from '../lib/repo';
 import { dot, embed, loadEmbedModel } from '../lib/lm';
-import { DEMO_DOCUMENT, compareWithRepository, estimateQueries, mergeSources, prepare, scanWeb, type ScanMode, type ScanProgress, type ScanReport } from '@qdv/core';
+import { DEMO_DOCUMENT, compareWithRepository, estimateQueries, mergeSources, prepare, scanWeb, type ScanMode, type ScanProgress, type ScanReport, type SegmentUnit } from '@qdv/core';
 import { extractFile, pdfPagesToImages, type ExtractedFile } from '../lib/extract';
 import { scanBackends, type Session } from '../lib/session';
 import { history, type HistoryItem } from '../lib/history';
@@ -16,7 +16,7 @@ const MODE_DESC: Record<ScanMode, string> = {
 const PHASES: Array<[ScanProgress['phase'] | 'read', string]> = [
   ['read', 'Đọc tệp'],
   ['prepare', 'Tách câu, bỏ trích dẫn'],
-  ['search', 'Tìm Google, so trang nguồn'],
+  ['search', 'Tìm trên mạng, so trang nguồn'],
   ['deepen', 'Tìm thêm đoạn chưa phủ'],
   ['fallback', 'Bing bổ sung'],
   ['finish', 'Lập báo cáo'],
@@ -50,6 +50,11 @@ export function ScanScreen({
   const [mode, setMode] = useState<ScanMode>('standard');
   const [google, setGoogle] = useState(true);
   const [bing, setBing] = useState(true);
+  const [brave, setBrave] = useState(true);
+  // Quét theo phân đoạn (1.0.6): tìm từng câu hoặc từng đoạn văn. Nhớ lựa chọn trên máy.
+  const [segmentOn, setSegmentOn] = useState(() => localStorage.getItem('qdv.segment.on') === '1');
+  const [segmentUnit, setSegmentUnit] = useState<SegmentUnit>(() => (localStorage.getItem('qdv.segment.unit') === 'paragraph' ? 'paragraph' : 'sentence'));
+  const segment: SegmentUnit | null = segmentOn ? segmentUnit : null;
   const [excludeQuotes, setExcludeQuotes] = useState(true);
   const [excludeReferences, setExcludeReferences] = useState(true);
   const [minSegment, setMinSegment] = useState(8);
@@ -85,6 +90,12 @@ export function ScanScreen({
   const providers = me?.providers;
   const remaining = me?.usage.remaining ?? null;
   const llm = me?.llm;
+  // Công cụ dùng được thật sự: đã bật và đã có khóa (dùng thử thì giả lập cả ba)
+  const eff = {
+    google: google && (session.demo || !!providers?.google),
+    bing: bing && (session.demo || !!providers?.bing),
+    brave: brave && (session.demo || !!providers?.brave),
+  };
 
   // Danh sách tài liệu sẽ quét theo thẻ đang chọn
   const queue: Job[] = useMemo(
@@ -95,14 +106,14 @@ export function ScanScreen({
   const estimate = useMemo(() => {
     const r = { fast: 0, standard: 0, deep: 0, gMin: 0, gMax: 0, bMax: 0 };
     for (const d of docs) {
-      for (const m of ['fast', 'standard', 'deep'] as ScanMode[]) r[m] += estimateQueries(d, m, bing).google.max;
-      const e = estimateQueries(d, mode, bing);
+      for (const m of ['fast', 'standard', 'deep'] as ScanMode[]) r[m] += estimateQueries(d, m, bing, segment).google.max;
+      const e = estimateQueries(d, mode, bing, segment);
       r.gMin += e.google.min;
       r.gMax += e.google.max;
       r.bMax += bing ? e.bing.max : 0;
     }
     return r;
-  }, [docs, mode, bing]);
+  }, [docs, mode, bing, segment]);
 
   const addFiles = async (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []);
@@ -161,6 +172,7 @@ export function ScanScreen({
     const prev = lastProg.current;
     if (!prev || prev.phase !== p.phase) addLog(PHASES.find((x) => x[0] === p.phase)?.[1] ?? p.phase);
     if (prev && p.sourcesFound > prev.sourcesFound) addLog(`Tìm thấy thêm nguồn khớp, tổng ${p.sourcesFound}`);
+    if (p.brave > 0 && !(prev && prev.brave > 0)) addLog(p.google ? 'Google không dùng được, đã chuyển sang Brave Search' : 'Đang tìm trên Brave Search');
     if (prev && p.pagesFetched > prev.pagesFetched && p.pagesFetched % 3 === 0) addLog(`Đã tải ${p.pagesFetched} trang nguồn để so`);
     lastProg.current = p;
     setProgress(p);
@@ -190,7 +202,8 @@ export function ScanScreen({
     };
     const report = await scanWeb(doc, {
       mode,
-      engines: { google: google && (session.demo || !!providers?.google), bing: bing && (session.demo || !!providers?.bing) },
+      engines: eff,
+      segment,
       search: b.search,
       fetchPage: b.fetchPage,
       excludeDomains: me?.exclusions ?? [],
@@ -230,7 +243,7 @@ export function ScanScreen({
       for (let i = 0; i < queue.length; i++) {
         const job = queue[i];
         setRunning({ index: i, total: queue.length, name: job.name });
-        setProgress({ phase: 'prepare', queriesDone: 0, queriesPlanned: 0, google: 0, bing: 0, pagesFetched: 0, sourcesFound: 0, coveredPercent: 0 });
+        setProgress({ phase: 'prepare', queriesDone: 0, queriesPlanned: 0, google: 0, bing: 0, brave: 0, pagesFetched: 0, sourcesFound: 0, coveredPercent: 0 });
         lastProg.current = null;
         addLog(`Bắt đầu ${job.name}`);
         const report = await scanOne(job, docs[i], ctrl);
@@ -283,8 +296,8 @@ export function ScanScreen({
               ))}
             </div>
             <div className="grid4" style={{ marginTop: 16 }}>
-              <Stat label="Lượt Google" value={progress.google} />
-              <Stat label="Lượt Bing" value={progress.bing} />
+              {progress.brave > 0 && !progress.google ? <Stat label="Lượt Brave" value={progress.brave} /> : <Stat label="Lượt Google" value={progress.google} />}
+              {progress.brave > 0 && progress.google > 0 ? <Stat label="Lượt Brave" value={progress.brave} /> : <Stat label="Lượt Bing" value={progress.bing} />}
               <Stat label="Trang đã tải" value={progress.pagesFetched} />
               <Stat label="Nguồn khớp" value={progress.sourcesFound} />
             </div>
@@ -307,7 +320,8 @@ export function ScanScreen({
 
   const totalSyl = docs.reduce((a, d) => a + d.tokens.key.length, 0);
   const legacy = docs.find((d) => d.legacyEncoding)?.legacyEncoding;
-  const noEngine = !google && !bing && !(useRepo && repoCount);
+  const noWeb = !eff.google && !eff.bing && !eff.brave;
+  const noEngine = noWeb && !(useRepo && repoCount);
   const outOfQuota = remaining === 0 && !(useRepo && repoCount);
 
   const chip = (on: boolean, set: (v: boolean) => void, label: string, disabled = false, title?: string) => (
@@ -323,7 +337,7 @@ export function ScanScreen({
         {!session.demo && providers && (
           <span className="chip" style={{ cursor: 'default' }}>
             <Icon name="globe" size={15} />
-            {providers.google && providers.bing ? 'Google và Bing sẵn sàng' : providers.google ? 'Google sẵn sàng, Bing chưa cấu hình' : 'Chưa cấu hình Google'}
+            {readyText(providers)}
           </span>
         )}
         {session.demo && <span className="tag w">Dùng thử: so với trang mẫu, không tốn tiền</span>}
@@ -459,13 +473,44 @@ export function ScanScreen({
               </div>
               <div className="chips" style={{ marginTop: 10 }}>
                 {chip(google, setGoogle, 'Google', !session.demo && !!providers && !providers.google)}
+                {chip(brave, setBrave, 'Brave dự phòng', !session.demo && !!providers && !providers.brave, 'Tự chuyển sang Brave Search khi Google (Serper) chưa có khóa, hết lượt hoặc lỗi')}
                 {chip(bing, setBing, 'Bing dự phòng', !session.demo && !!providers && !providers.bing, 'Tìm Bing ở đoạn Google không ra kết quả')}
+                {chip(
+                  segmentOn,
+                  (v) => (setSegmentOn(v), localStorage.setItem('qdv.segment.on', v ? '1' : '0')),
+                  'Quét theo phân đoạn',
+                  false,
+                  'Tìm từng câu hoặc từng đoạn trên công cụ tìm kiếm thay vì lấy mẫu. Tốn nhiều lượt hơn nhưng khó sót đoạn chép ngắn.',
+                )}
                 {!!repoCount && chip(useRepo, setUseRepo, `Kho nội bộ (${repoCount} tài liệu)`)}
                 {chip(excludeQuotes, setExcludeQuotes, 'Bỏ trích dẫn trong ngoặc kép')}
                 {chip(excludeReferences, setExcludeReferences, 'Bỏ tài liệu tham khảo')}
                 {chip(paraphrase, setParaphrase, 'Bắt câu viết lại')}
                 {chip(internal, setInternal, 'Tài liệu nội bộ', false, 'Không gửi nội dung qua mô hình AI bên ngoài')}
               </div>
+              {segmentOn && (
+                <div className="segment-box">
+                  <div className="tabs" role="radiogroup" aria-label="Tách nội dung theo">
+                    {(['sentence', 'paragraph'] as SegmentUnit[]).map((u) => (
+                      <button
+                        key={u}
+                        role="radio"
+                        aria-checked={segmentUnit === u}
+                        className={segmentUnit === u ? 'active' : ''}
+                        onClick={() => (setSegmentUnit(u), localStorage.setItem('qdv.segment.unit', u))}
+                      >
+                        {u === 'sentence' ? 'Theo câu' : 'Theo đoạn'}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="muted small" style={{ margin: 0 }}>
+                    {segmentUnit === 'sentence'
+                      ? 'Tìm từng câu từ 8 âm tiết trở lên (cụm 8 đến 12 âm tiết đặc trưng nhất, đặt trong ngoặc kép). Câu đã thấy nguồn thì bỏ qua để đỡ tốn lượt.'
+                      : 'Mỗi đoạn văn tìm câu đặc trưng nhất, đoạn dài tìm 2 đến 3 câu. Ít lượt hơn tìm theo câu.'}{' '}
+                    Báo cáo ghi link các bài có nội dung trùng để mở ra so.
+                  </p>
+                </div>
+              )}
               {advanced && (
                 <div className="stack" style={{ marginTop: 14, gap: 10 }}>
                   <label className="check">
@@ -506,7 +551,8 @@ export function ScanScreen({
                 {queue.length ? (
                   <>
                     {queue.length > 1 ? `${queue.length} tệp, ` : ''}
-                    {totalSyl.toLocaleString('vi-VN')} âm tiết. Ước tính {estimate.gMin === estimate.gMax ? estimate.gMax : `${estimate.gMin} đến ${estimate.gMax}`} lượt Google
+                    {totalSyl.toLocaleString('vi-VN')} âm tiết. Ước tính {estimate.gMin === estimate.gMax ? estimate.gMax : `${estimate.gMin} đến ${estimate.gMax}`} lượt{' '}
+                    {eff.google ? 'Google' : eff.brave ? 'Brave' : 'tìm'}
                     {bing ? `, tối đa ${estimate.bMax} lượt Bing` : ''}
                     {session.demo ? ' (dùng thử, không tốn tiền)' : ''}.
                   </>
@@ -528,6 +574,18 @@ export function ScanScreen({
                 {queue.length > 1 ? `Quét ${queue.length} tệp` : 'Bắt đầu quét'}
               </button>
             </div>
+            {session.demo && (
+              <div className="warn">
+                Đang ở chế độ dùng thử: ứng dụng chỉ so với 5 trang mẫu có sẵn, không tìm trên Google, Bing hay Brave. Bài đã đăng trên mạng sẽ ra 0%. Muốn quét thật,
+                hãy đăng xuất rồi chọn thẻ Khóa API riêng và nhập khóa Serper hoặc khóa Brave Search.
+              </div>
+            )}
+            {!session.demo && providers && noWeb && (
+              <div className="warn">
+                Chưa có nguồn tìm kiếm nào dùng được, nên ứng dụng không tìm được trên mạng. Nhập khóa Serper (Google) hoặc khóa Brave Search ở Cài đặt, hoặc nhờ quản trị viên
+                cấu hình máy chủ.
+              </div>
+            )}
             {error && <div className="error">{error}</div>}
           </div>
 
@@ -560,6 +618,12 @@ export function ScanScreen({
       </div>
     </>
   );
+}
+
+function readyText(p: { google: boolean; bing: boolean; brave?: boolean }) {
+  const on = [p.google && 'Google', p.brave && 'Brave', p.bing && 'Bing'].filter(Boolean) as string[];
+  if (!on.length) return 'Chưa có nguồn tìm kiếm';
+  return `${on.join(', ')} sẵn sàng`;
 }
 
 export const pctColor = (p: number) => (p >= 30 ? '#c92a2a' : p >= 10 ? '#e8590c' : '#2b8a3e');

@@ -272,7 +272,7 @@ function Usage({ api }: { api: Api }) {
       {data && (
         <>
           <p>
-            Tháng {data.month}: Google {total('google').toLocaleString('vi-VN')} lượt, Bing {total('bing').toLocaleString('vi-VN')} lượt, ước tính {cost.toFixed(2)} USD.
+            Tháng {data.month}: Google {total('google').toLocaleString('vi-VN')} lượt, Brave {total('brave').toLocaleString('vi-VN')} lượt, Bing {total('bing').toLocaleString('vi-VN')} lượt, ước tính {cost.toFixed(2)} USD.
           </p>
           <table className="table">
             <thead>
@@ -289,7 +289,7 @@ function Usage({ api }: { api: Api }) {
               {data.summary.map((r, i) => (
                 <tr key={i}>
                   <td>{r.username}</td>
-                  <td>{r.engine === 'bing' ? 'Bing' : r.engine === 'model' ? 'Mô hình chữ' : 'Google'}</td>
+                  <td>{r.engine === 'bing' ? 'Bing' : r.engine === 'brave' ? 'Brave' : r.engine === 'model' ? 'Mô hình chữ' : 'Google'}</td>
                   <td>{r.scans}</td>
                   <td>{r.billed}</td>
                   <td>{r.cached}</td>
@@ -329,7 +329,7 @@ function Keys({ me, api }: { me: MeResponse; api: Api }) {
     setMsg('');
     try {
       const body: Partial<Record<KeyName, string>> = {};
-      const secrets: KeyName[] = ['serper_key', 'dataforseo_login', 'dataforseo_password', 'kingofapi_key'];
+      const secrets: KeyName[] = ['serper_key', 'brave_key', 'dataforseo_login', 'dataforseo_password', 'kingofapi_key'];
       for (const [k, v] of Object.entries(form)) {
         if (v === undefined) continue;
         // ô khóa bí mật để trống nghĩa là giữ khóa cũ
@@ -361,6 +361,7 @@ function Keys({ me, api }: { me: MeResponse; api: Api }) {
       <h2>Khóa API</h2>
       <ul>
         <li>Google qua Serper: {p.google ? 'đã cấu hình' : 'chưa cấu hình'}</li>
+        <li>Brave Search (dự phòng khi Serper lỗi hoặc hết lượt): {p.brave ? 'đã cấu hình' : 'chưa cấu hình'}</li>
         <li>Bing qua DataForSEO: {p.bing ? 'đã cấu hình' : 'chưa cấu hình'}</li>
         <li>Mô hình chữ KingOfAPI: {llm?.configured ? 'đã có khóa' : 'chưa có khóa'}; xác nhận câu viết lại {llm?.confirm ? 'bật' : 'tắt'}; đọc ảnh PDF {llm?.ocr ? 'bật' : 'tắt'}</li>
         {p.mock && <li>Máy chủ đang ở chế độ giả lập: kết quả tìm kiếm là giả, không tốn tiền.</li>}
@@ -372,6 +373,7 @@ function Keys({ me, api }: { me: MeResponse; api: Api }) {
         <>
           <p className="muted small">Khóa được lưu trên máy chủ, ứng dụng không bao giờ hiện lại khóa. Ô khóa để trống nghĩa là giữ khóa cũ.</p>
           {secret('serper_key', 'Khóa Serper (Google)', p.google)}
+          {secret('brave_key', 'Khóa Brave Search (dự phòng)', !!p.brave)}
           {secret('dataforseo_login', 'DataForSEO: tên đăng nhập API', p.bing)}
           {secret('dataforseo_password', 'DataForSEO: mật khẩu API', p.bing)}
           {secret('kingofapi_key', 'Khóa KingOfAPI', !!llm?.configured)}

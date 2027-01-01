@@ -23,8 +23,8 @@ export function DirectKeysForm({ initial, onReady, submitLabel }: { initial?: Di
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!k.serper && !(k.dfsLogin && k.dfsPassword)) {
-      setError('Cần ít nhất khóa Serper (Google) hoặc tài khoản DataForSEO (Bing).');
+    if (!k.serper && !k.brave && !(k.dfsLogin && k.dfsPassword)) {
+      setError('Cần ít nhất một nguồn tìm kiếm: khóa Serper (Google), khóa Brave Search hoặc tài khoản DataForSEO (Bing).');
       return;
     }
     setBusy(true);
@@ -56,6 +56,14 @@ export function DirectKeysForm({ initial, onReady, submitLabel }: { initial?: Di
       <label>
         Khóa Serper (Google)
         <input value={k.serper} onChange={set('serper')} autoComplete="off" spellCheck={false} />
+      </label>
+      <label>
+        Khóa Brave Search (nguồn dự phòng khi Serper chưa có khóa hoặc hết lượt)
+        <input value={k.brave} onChange={set('brave')} autoComplete="off" spellCheck={false} />
+        <span className="muted small">
+          Tạo khóa miễn phí ở api-dashboard.search.brave.com, gói Search: mỗi tháng có 5 USD tín dụng miễn phí, khoảng 1.000 lượt tìm.
+          {!isDesktop && ' Bản web có thể không gọi thẳng được Brave (dịch vụ chặn gọi từ trang web); khi đó dùng bản Windows hoặc máy chủ.'}
+        </span>
       </label>
       <label>
         DataForSEO: tên đăng nhập API (Bing, dự phòng)

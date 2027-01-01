@@ -8,6 +8,8 @@ return [
     'session_secret' => 'CHUOI_NGAU_NHIEN_IT_NHAT_32_KY_TU',
     // Khóa API có thể nhập ở đây hoặc trong ứng dụng: Quản trị > Khóa API.
     'serper_key' => '',
+    // Brave Search API: nguồn dự phòng khi Serper chưa có khóa, hết lượt hoặc lỗi (từ 1.0.6)
+    'brave_key' => '',
     'dataforseo_login' => '',
     'dataforseo_password' => '',
     'kingofapi_key' => '',
@@ -18,6 +20,7 @@ return [
     'cache_days' => 30,
     'price_google' => 0.001,
     'price_bing' => 0.002,
+    'price_brave' => 0.005,
     'price_llm_in' => 0.06,
     'price_llm_out' => 0.3,
     'max_batch' => 10,

@@ -7,6 +7,7 @@ import { loadBrand, saveBrand } from '../lib/reportSettings';
 import { useUi } from '../components/ui';
 import { SaveFolderSettings } from '../components/SaveFolderSettings';
 import { StorageSettings } from '../components/StorageSettings';
+import { ProxySettings } from '../components/ProxySettings';
 import { AdminKeyCard, LicenseCard } from '../components/LicenseCards';
 
 export function SettingsScreen({ session, onLogout, onSession }: { session: Session; onLogout: () => void; onSession: (s: Session) => void }) {
@@ -41,13 +42,14 @@ export function SettingsScreen({ session, onLogout, onSession }: { session: Sess
               <br />
               {session.direct ? 'Không dùng máy chủ: gọi thẳng dịch vụ bằng khóa riêng' : `Máy chủ: ${session.api?.baseUrl} (phiên bản ${session.me.serverVersion})`}
               <br />
-              Tìm kiếm: Google {session.me.providers.google ? 'sẵn sàng' : 'chưa cấu hình'}, Bing {session.me.providers.bing ? 'sẵn sàng' : 'chưa cấu hình'}
+              Tìm kiếm: Google {session.me.providers.google ? 'sẵn sàng' : 'chưa cấu hình'}, Brave Search (dự phòng) {session.me.providers.brave ? 'sẵn sàng' : 'chưa cấu hình'}, Bing{' '}
+              {session.me.providers.bing ? 'sẵn sàng' : 'chưa cấu hình'}
               {session.me.providers.mock ? ' (máy chủ đang ở chế độ giả lập)' : ''}
             </>
           )}
         </p>
         <p className="muted small">
-          Văn bản quét được xử lý trên máy của anh. Chỉ các cụm 8 đến 12 âm tiết dùng để tìm kiếm được gửi {session.direct ? 'thẳng' : 'qua máy chủ'} tới Google và Bing.
+          Văn bản quét được xử lý trên máy của anh. Chỉ các cụm 8 đến 12 âm tiết dùng để tìm kiếm được gửi {session.direct ? 'thẳng' : 'qua máy chủ'} tới dịch vụ tìm kiếm (Google qua Serper, Brave Search, Bing qua DataForSEO).
           {isDesktop
             ? ' Trang nguồn được tải thẳng về máy.'
             : session.direct
@@ -61,6 +63,7 @@ export function SettingsScreen({ session, onLogout, onSession }: { session: Sess
       <BrandSettings />
       <SaveFolderSettings />
       <StorageSettings />
+      <ProxySettings />
       {session.direct && session.api instanceof DirectApi && <DirectSettings api={session.api} onSession={onSession} onLogout={onLogout} />}
       {!session.demo && !session.direct && session.api && (
         <form className="card narrow" onSubmit={change}>
@@ -93,7 +96,7 @@ function DirectSettings({ api, onSession, onLogout }: { api: DirectApi; onSessio
     <div className="card narrow">
       <h3>Khóa riêng</h3>
       <p className="small">
-        Tháng {u.month} trên máy này: {u.google} lượt Google, {u.bing} lượt Bing, {u.llm} lần gọi mô hình chữ (không tính lượt lấy từ bộ nhớ đệm). Số dư thật xem trên trang của từng dịch vụ.
+        Tháng {u.month} trên máy này: {u.google} lượt Google, {u.brave} lượt Brave, {u.bing} lượt Bing, {u.llm} lần gọi mô hình chữ (không tính lượt lấy từ bộ nhớ đệm). Số dư thật xem trên trang của từng dịch vụ.
       </p>
       <DirectKeysForm
         initial={api.keys}

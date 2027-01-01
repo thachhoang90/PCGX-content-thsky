@@ -33,6 +33,19 @@ Mã: `packages/core/src`. Kiểm thử: `packages/core/test/core.test.ts` (chạ
 7. Trang không tải được: so với đoạn trích của kết quả tìm kiếm, gắn mức tin cậy thấp.
 8. Hết hạn mức giữa chừng: dừng tìm, vẫn trả báo cáo phần đã quét, ghi rõ trên màn kết quả.
 
+## Quét theo phân đoạn và nguồn tìm dự phòng (từ bản 1.0.6)
+
+- Công tắc "Quét theo phân đoạn" thay lượt 1 (một câu mỗi khối) bằng `segmentQueries` trong `query.ts`:
+  - Theo câu: mọi câu đủ điều kiện (từ 8 âm tiết, không trong ngoặc kép, không thuộc tài liệu tham khảo), theo thứ tự trong bài. Mỗi câu gửi cụm 8 đến 12 âm tiết đặc trưng nhất trong ngoặc kép, như trước.
+  - Theo đoạn: mỗi đoạn văn lấy câu điểm cao nhất; đoạn dài thêm câu, cứ 60 âm tiết một câu, tối đa 3 câu mỗi đoạn.
+- Để đỡ tốn lượt, lô đầu chỉ 2 truy vấn, rồi 4, rồi 8. Trang nguồn tìm được ở lô đầu được tải và so với cả bài, nên câu đã phủ trên 60% bị bỏ khỏi các lô sau. Bài chép nguyên một nguồn chỉ tốn vài lượt.
+- Câu công cụ chính không ra kết quả thì gửi đúng câu đó sang Bing (nếu bật). Lượt 2 vẫn thử cửa sổ thứ hai của câu dài không ra kết quả; chế độ Kỹ vẫn có truy vấn từ khóa theo khối.
+- Trần số trang tải khi quét theo phân đoạn: ít nhất 60 trang.
+- Công cụ tìm chính là Google (Serper). Khi Serper chưa có khóa, hết lượt hoặc lỗi (dịch vụ trả lỗi hay không gọi được), bộ quét gửi lại đúng lô đó sang Brave Search API và dùng Brave cho phần còn lại; báo cáo ghi cảnh báo và số lượt từng công cụ. Không có Google thì Brave là công cụ chính. Không còn công cụ nào thì báo lỗi thay vì trả 0%.
+- Brave: `GET https://api.search.brave.com/res/v1/web/search`, tiêu đề `X-Subscription-Token`, `search_lang=vi`, `country=ALL` (chưa thấy VN trong danh sách quốc gia của Brave), 10 kết quả, đoạn trích thêm (`extra_snippets`) nối vào đoạn trích để so khớp. Brave không nhận `search_lang` (422) thì gửi lại không có tham số này; quá tải (429) thì chờ 1,2 giây rồi thử lại một lần. Gửi 2 truy vấn một lúc. Kết quả Brave không vào bộ nhớ đệm vì điều khoản chỉ cho lưu tạm.
+- Không cào trang kết quả Google, Bing và không xoay vòng proxy để né captcha.
+- Chưa kiểm chứng với khóa thật: Brave có tôn trọng ngoặc kép với cụm tiếng Việt như Google không, và độ phủ trang tiếng Việt của Brave so với Google [CẦN KIỂM CHỨNG].
+
 ## So khớp (`match.ts`)
 
 - Lập chỉ mục mọi cụm 5 âm tiết của trang nguồn, tìm các đoạn khớp nguyên văn dài nhất.

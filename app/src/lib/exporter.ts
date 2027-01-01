@@ -1,6 +1,6 @@
 /** Xuất báo cáo: PDF (có logo, tên đơn vị, mã báo cáo), HTML và Word (.docx). */
 import { strToU8, zipSync } from 'fflate';
-import { hostOf, recomputeReport, type MatchKind } from '@qdv/core';
+import { hostOf, recomputeReport, searchSummary, type MatchKind } from '@qdv/core';
 import type { HistoryItem } from './history';
 import { printHtmlToPdf, saveBytes } from './platform';
 import { COLORS } from './colors';
@@ -113,11 +113,11 @@ small{color:#5c6a72}footer{margin-top:18px;color:#5c6a72;font-size:11.5px;border
 </style></head><body>
 <header>${logo}<div><div class="org">${esc(brand.org || 'Content Checker PCGX')}</div><div class="sub">Báo cáo kiểm tra trùng lặp nội dung</div></div></header>
 <h1>${esc(item.name)}</h1>
-<div class="meta"><b>Mã báo cáo</b><span>${esc(code)}</span><b>Thời gian quét</b><span>${esc(date)}</span>${opts.user ? `<b>Người quét</b><span>${esc(opts.user)}</span>` : ''}<b>Chế độ</b><span>${esc(MODE[d.report.mode] ?? d.report.mode)}, ${s.google} lượt Google, ${s.bing} lượt Bing, đã so ${s.pagesFetched} trang</span><b>Độ dài</b><span>${d.re.doc.tokens.key.length.toLocaleString('vi-VN')} âm tiết, đã tìm ${s.sentencesQueried}/${s.eligibleSentences} câu đủ điều kiện</span></div>
+<div class="meta"><b>Mã báo cáo</b><span>${esc(code)}</span><b>Thời gian quét</b><span>${esc(date)}</span>${opts.user ? `<b>Người quét</b><span>${esc(opts.user)}</span>` : ''}<b>Chế độ</b><span>${esc(MODE[d.report.mode] ?? d.report.mode)}, ${esc(searchSummary(s))}, đã so ${s.pagesFetched} trang</span><b>Độ dài</b><span>${d.re.doc.tokens.key.length.toLocaleString('vi-VN')} âm tiết, đã tìm ${s.sentencesQueried}/${s.eligibleSentences} câu đủ điều kiện</span></div>
 <div class="sum"><div><div class="big" style="color:${level}">${pct(d.re.percent)}%</div><small>trùng với nội dung tìm thấy</small></div><table style="flex:1"><tbody>${kinds}<tr><td><span class="dot" style="background:#ced4da"></span>Đã loại trừ (trích dẫn, tài liệu tham khảo)</td><td class="r">${pct(d.re.percentExcluded)}%</td></tr></tbody></table></div>
 <h2>Nguồn khớp (${d.sources.length})</h2><table><thead><tr><th></th><th>Nguồn</th><th>Âm tiết</th><th>Mức so</th><th class="r">Tỷ lệ</th></tr></thead><tbody>${rows || '<tr><td colspan=5>Không có nguồn khớp.</td></tr>'}</tbody></table>
 <h2>Văn bản đã quét</h2><div class="doc">${body}</div>
-<footer>Kết quả dựa trên các câu được chọn để tìm trên Google và Bing${d.report.sources.some((x) => x.engine === 'local') ? ' và kho tài liệu nội bộ' : ''}; đoạn chép từ tài liệu không công khai trên mạng sẽ không được phát hiện. Tỷ lệ là số liệu tham khảo, cần người đọc xem lại từng đoạn trước khi kết luận. Mã ${esc(code)}.</footer>
+<footer>Kết quả dựa trên các câu được chọn để tìm trên công cụ tìm kiếm (${esc(searchSummary(s))})${d.report.sources.some((x) => x.engine === 'local') ? ' và kho tài liệu nội bộ' : ''}; đoạn chép từ tài liệu không công khai trên mạng sẽ không được phát hiện. Tỷ lệ là số liệu tham khảo, cần người đọc xem lại từng đoạn trước khi kết luận. Mã ${esc(code)}.</footer>
 </body></html>`;
 }
 
@@ -144,7 +144,7 @@ export async function exportReport(item: HistoryItem, fmt: 'pdf' | 'html' | 'doc
   paras.push(para(run('Báo cáo kiểm tra trùng lặp', { bold: true, size: 32 })));
   paras.push(para(run(`Tài liệu: ${item.name}`)));
   paras.push(para(run(`Mã báo cáo: ${reportCode(item)}. Thời gian quét: ${date}.${opts.user ? ` Người quét: ${opts.user}.` : ''}`)));
-  paras.push(para(run(`Chế độ ${MODE[d.report.mode] ?? d.report.mode}, ${d.report.stats.google} lượt Google, ${d.report.stats.bing} lượt Bing.`)));
+  paras.push(para(run(`Chế độ ${MODE[d.report.mode] ?? d.report.mode}, ${searchSummary(d.report.stats)}.`)));
   paras.push(para(run(`Tỷ lệ trùng: ${pct(d.re.percent)}%`, { bold: true, size: 28 })));
   for (const [k, label] of KIND) if (k !== 'snippet' || d.re.byKind[k] > 0) paras.push(para(run(`${label}: ${pct(d.re.byKind[k])}%`)));
   paras.push(para(run(`Đã loại trừ (trích dẫn, tài liệu tham khảo): ${pct(d.re.percentExcluded)}%`)));

@@ -24,6 +24,11 @@ interface DesktopBridge {
   storageInfo?(): Promise<MainStorageInfo>;
   storageClean?(items: string[]): Promise<{ info: MainStorageInfo; skipped: string[] }>;
   copyText?(text: string): Promise<boolean>;
+  proxy?: {
+    get(): Promise<ProxyView | null>;
+    set(patch: Partial<ProxyConfig>): Promise<(ProxyView & { error?: string }) | null>;
+    test(lines?: string[]): Promise<ProxyTestResult[]>;
+  };
   license?: {
     status(): Promise<LicenseStatus>;
     activate(text: string): Promise<AdminResult<{ status: LicenseStatus }>>;
@@ -40,6 +45,26 @@ interface DesktopBridge {
     exportBackup(): Promise<AdminResult<{ canceled?: boolean }>>;
     importBackup(password: string): Promise<AdminResult<{ canceled?: boolean }>>;
   };
+}
+
+export interface ProxyConfig {
+  enabled: boolean;
+  list: string[];
+  fallbackDirect: boolean;
+  bypass: string;
+}
+export interface ProxyView {
+  config: ProxyConfig;
+  encrypted: boolean;
+  invalid: string[];
+  active: string;
+}
+export interface ProxyTestResult {
+  proxy: string;
+  ok: boolean;
+  ms: number;
+  status: number;
+  error?: string;
 }
 
 export type ExportKind = 'pdf' | 'docx' | 'html' | 'csv';

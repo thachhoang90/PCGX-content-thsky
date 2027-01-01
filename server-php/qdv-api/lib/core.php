@@ -4,7 +4,7 @@
  * Viết cho PHP 7.4 trở lên, không cần thư viện ngoài (chỉ PDO, curl, openssl, mbstring).
  */
 
-const QDV_VERSION = '0.4.0';
+const QDV_VERSION = '1.0.6';
 const PBKDF2_ITER = 100000;
 const SESSION_DAYS = 7;
 const MAX_FAILED = 5;
@@ -13,7 +13,7 @@ const MODES = ['fast', 'standard', 'deep'];
 
 /** Khóa có thể đổi trong ứng dụng (Quản trị > Khóa API), lưu trong bảng settings. */
 const EDITABLE_KEYS = [
-    'serper_key', 'dataforseo_login', 'dataforseo_password', 'kingofapi_key', 'kingofapi_base',
+    'serper_key', 'brave_key', 'dataforseo_login', 'dataforseo_password', 'kingofapi_key', 'kingofapi_base',
     'model_confirm', 'model_ocr', 'model_query',
 ];
 

@@ -12,7 +12,9 @@ import {
   makeQuery,
   queryText,
   scoreSentences,
+  segmentQueries,
   tokenWeights,
+  type SegmentUnit,
   type Block,
   type Query,
   type ScanMode,
@@ -25,7 +27,11 @@ import { hostOf, isExcludedHost } from './html';
 import { attribute, type Attribution, type SourceResult, type SourceSegment } from './report';
 import { PARAPHRASE_DEFAULTS, SourceSentenceIndex, findParaphrases, sentenceFeatures, splitSourceSentences, type ParaphraseCandidate } from './paraphrase';
 
-export type Engine = 'google' | 'bing';
+/**
+ * google: Google qua Serper. bing: Bing qua DataForSEO. brave: Brave Search API, nguồn dự phòng
+ * khi Serper chưa có khóa, hết lượt hoặc lỗi.
+ */
+export type Engine = 'google' | 'bing' | 'brave';
 
 export interface SearchHit {
   url: string;
@@ -45,6 +51,7 @@ export interface ScanProgress {
   queriesPlanned: number;
   google: number;
   bing: number;
+  brave: number;
   pagesFetched: number;
   sourcesFound: number;
   coveredPercent: number;
@@ -52,7 +59,13 @@ export interface ScanProgress {
 
 export interface ScanOptions {
   mode: ScanMode;
-  engines: { google: boolean; bing: boolean };
+  /** google: tìm chính; brave: dự phòng khi Google không dùng được (hoặc tìm chính nếu tắt Google); bing: bổ sung đoạn không ra kết quả */
+  engines: { google: boolean; bing: boolean; brave?: boolean };
+  /**
+   * Quét theo phân đoạn: tìm từng câu (sentence) hoặc từng đoạn văn (paragraph) thay vì lấy mẫu theo khối.
+   * Tốn nhiều lượt hơn nhưng không sót đoạn chép ngắn. Câu đã được trang nguồn phủ vẫn được bỏ qua.
+   */
+  segment?: SegmentUnit | null;
   search: SearchFn;
   fetchPage: FetchFn;
   excludeDomains?: string[];
@@ -83,8 +96,12 @@ export interface ScanStats {
   mode: ScanMode;
   google: number;
   bing: number;
+  brave?: number;
   pagesFetched: number;
   pagesFailed: number;
+  /** Đã chuyển từ Google sang Brave giữa chừng */
+  switchedToBrave?: boolean;
+  segment?: SegmentUnit | null;
   sentencesQueried: number;
   eligibleSentences: number;
   blocks: number;
@@ -175,8 +192,10 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
     mode: opts.mode,
     google: 0,
     bing: 0,
+    brave: 0,
     pagesFetched: 0,
     pagesFailed: 0,
+    segment: opts.segment ?? null,
     sentencesQueried: 0,
     eligibleSentences: scores.filter((s) => s.eligible).length,
     blocks: blocks.length,
@@ -188,9 +207,13 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
   };
   const sentIndex = new SourceSentenceIndex();
   const fetchedUrls = new Set<string>();
-  let planned = blocks.filter((b) => b.ranked.length).length;
+  let planned = 0;
   let nextId = 0;
   let stopAll = false;
+  // Công cụ tìm chính: Google; không có Google thì Brave. Google lỗi hoặc hết lượt giữa chừng thì chuyển sang Brave.
+  let primaryEngine: Engine | null = opts.engines.google ? 'google' : opts.engines.brave ? 'brave' : null;
+  const maxPages = opts.segment ? Math.max(cfg.maxPages, 60) : cfg.maxPages;
+  const searched = () => stats.google + stats.bing + (stats.brave ?? 0);
 
   const coveredRatio = (a: number, b: number) => {
     if (b <= a) return 1;
@@ -205,17 +228,18 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
     for (let t = 0; t < coverage.length; t++) cov += coverage[t];
     opts.onProgress({
       phase,
-      queriesDone: stats.google + stats.bing,
+      queriesDone: searched(),
       queriesPlanned: planned,
       google: stats.google,
       bing: stats.bing,
+      brave: stats.brave ?? 0,
       pagesFetched: stats.pagesFetched,
       sourcesFound: [...sources.values()].filter((s) => s.segments.length).length,
       coveredPercent: coverage.length ? Math.round((100 * cov) / coverage.length) : 0,
     });
   };
 
-  const budgetLeft = () => maxQueries - stats.google - stats.bing;
+  const budgetLeft = () => maxQueries - searched();
 
   /** So một trang nguồn với cả tài liệu, ghi đoạn khớp, cập nhật độ phủ. */
   const compareSource = (src: SourceState) => {
@@ -286,22 +310,31 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
     }
   };
 
+  /** engine 'google' nghĩa là công cụ tìm chính (Google, hoặc Brave khi đã chuyển). */
   const runQueries = async (queries: Array<Query>, engine: Engine) => {
     if (stopAll) return;
     const todo = queries.filter((q) => coveredRatio(q.t0, q.t1) < 0.6);
-    for (let i = 0; i < todo.length; i += batchSize) {
+    // Quét theo phân đoạn: lô đầu nhỏ (2, rồi 4 truy vấn) để trang nguồn tìm được sớm phủ các câu sau, đỡ tốn lượt
+    let size = opts.segment ? Math.min(batchSize, 2) : batchSize;
+    let i = 0;
+    while (i < todo.length) {
       checkAbort(opts.signal);
+      const eng: Engine | null = engine === 'google' ? primaryEngine : engine;
+      if (!eng) return;
       const left = budgetLeft();
       if (left <= 0) {
         stats.stoppedByBudget = true;
         return;
       }
       // bỏ những truy vấn mà lô trước đã phủ
-      const batch = todo.slice(i, i + batchSize).filter((q) => coveredRatio(q.t0, q.t1) < 0.6).slice(0, left);
-      if (!batch.length) continue;
+      const batch = todo.slice(i, i + size).filter((q) => coveredRatio(q.t0, q.t1) < 0.6).slice(0, left);
+      if (!batch.length) {
+        i += size;
+        continue;
+      }
       let results: SearchHit[][];
       try {
-        results = await opts.search(engine, batch.map((q) => q.text), opts.signal);
+        results = await opts.search(eng, batch.map((q) => q.text), opts.signal);
       } catch (e) {
         // Máy chủ báo hết hạn mức: dừng tìm, vẫn trả báo cáo với phần đã quét
         if ((e as Error)?.name === 'QuotaError') {
@@ -310,14 +343,30 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
           stopAll = true;
           return;
         }
+        if ((e as Error)?.name === 'ProviderError') {
+          const msg = (e as Error).message;
+          // Google (Serper) chưa có khóa, hết lượt hoặc lỗi: chuyển sang Brave rồi gửi lại đúng lô này
+          if (eng === 'google' && opts.engines.brave) {
+            primaryEngine = 'brave';
+            stats.switchedToBrave = true;
+            warnings.push(`Không tìm được trên Google (${msg}). Đã chuyển sang Brave Search cho phần còn lại.`);
+            continue; // gửi lại đúng lô này, lần này qua Brave
+          }
+          if (engine === 'google') primaryEngine = null;
+          // Chưa tìm được gì và không còn công cụ nào khác thì báo lỗi; còn lại thì dừng công cụ này, vẫn lập báo cáo
+          if (!searched() && engine === 'google' && !opts.engines.bing) throw e;
+          warnings.push(`${ENGINE_LABEL[eng]} không dùng được (${msg}).` + (engine === 'google' && opts.engines.bing ? ' Chuyển sang tìm trên Bing.' : ' Báo cáo chỉ gồm phần đã tìm trước đó.'));
+          return;
+        }
         throw e;
       }
-      if (engine === 'google') stats.google += batch.length;
-      else stats.bing += batch.length;
+      if (eng === 'google') stats.google += batch.length;
+      else if (eng === 'bing') stats.bing += batch.length;
+      else stats.brave = (stats.brave ?? 0) + batch.length;
       const toFetch: SourceState[] = [];
       batch.forEach((q, qi) => {
         const hits = results[qi] ?? [];
-        queryLog.push({ text: q.text, engine, hits: hits.length });
+        queryLog.push({ text: q.text, engine: eng, hits: hits.length });
         queriedSentences.add(q.sentence);
         if (!hits.length) zeroHitSentences.add(q.sentence);
         else zeroHitSentences.delete(q.sentence);
@@ -331,7 +380,7 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
               id: nextId++,
               url: h.url,
               title: h.title || hostOf(h.url),
-              engine,
+              engine: eng,
               confidence: 'low',
               segments: [],
               percent: 0,
@@ -353,11 +402,13 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
           }
         });
       });
-      const room = Math.max(0, cfg.maxPages - fetchedUrls.size);
+      const room = Math.max(0, maxPages - fetchedUrls.size);
       const uniq = [...new Set(toFetch)].slice(0, room);
       await pool(uniq, opts.fetchConcurrency ?? 4, fetchAndCompare);
       for (const src of uniq) for (const s of src.segments) markBlocks(s.ds, s.de);
       progress('search');
+      i += size;
+      size = Math.min(batchSize, size * 2);
     }
   };
 
@@ -367,8 +418,11 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
 
   progress('prepare');
 
-  // Lượt 1: mỗi khối một câu điểm cao nhất, tìm trên Google
-  const primary: Query[] = blocks.filter((b) => b.ranked.length).map((b) => makeQuery(doc, scores[b.ranked[0]], b.index));
+  // Lượt 1: mỗi khối một câu điểm cao nhất (hoặc mọi câu, mọi đoạn khi quét theo phân đoạn), tìm trên công cụ chính
+  const primary: Query[] = opts.segment
+    ? segmentQueries(doc, scores, blocks, opts.segment)
+    : blocks.filter((b) => b.ranked.length).map((b) => makeQuery(doc, scores[b.ranked[0]], b.index));
+  planned = primary.length;
   if (opts.refineQueries && primary.length) {
     try {
       const picks = await opts.refineQueries(
@@ -391,10 +445,10 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
       warnings.push('Không nhờ được mô hình chọn cụm truy vấn, dùng cách chấm điểm thường: ' + (e as Error).message);
     }
   }
-  if (opts.engines.google) await runQueries(primary, 'google');
+  if (primaryEngine) await runQueries(primary, 'google');
 
   // Lượt 2a: khối có nguồn nhưng chưa phủ hết thì tìm thêm câu lân cận
-  if (opts.engines.google && cfg.extraPerBlock > 0) {
+  if (primaryEngine && cfg.extraPerBlock > 0) {
     const extra: Query[] = [];
     for (const b of blocks) {
       if (!blockFound.has(b.index)) continue;
@@ -415,12 +469,16 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
   }
 
   // Lượt 2b: khối Google không ra kết quả nào thì gửi cùng truy vấn sang Bing
-  if (opts.engines.bing) {
-    // Khối Google không ra gì: dùng câu xếp hạng thứ hai của khối (nếu có) để tăng cơ hội khi câu đầu bị sửa
-    const fallback = primary
-      .filter((q) => !opts.engines.google || ((blockHits.get(q.block) ?? 0) === 0 && !blockFound.has(q.block)))
+  if (opts.engines.bing && !stopAll) {
+    const hasPrimary = primaryEngine !== null;
+    // Quét theo phân đoạn: câu nào công cụ chính không ra kết quả thì gửi đúng câu đó sang Bing.
+    // Quét thường: khối không ra gì thì dùng câu xếp hạng thứ hai của khối (nếu có) để tăng cơ hội khi câu đầu bị sửa.
+    const fallback = opts.segment
+      ? primary.filter((q) => !hasPrimary || !queriedSentences.has(q.sentence) || zeroHitSentences.has(q.sentence))
+      : primary
+      .filter((q) => !hasPrimary || ((blockHits.get(q.block) ?? 0) === 0 && !blockFound.has(q.block)))
       .map((q) => {
-        if (!opts.engines.google) return q;
+        if (!hasPrimary) return q;
         const b = blocks[q.block];
         const next = b.ranked.find((i) => i !== q.sentence && !queriedSentences.has(i));
         return next !== undefined ? makeQuery(doc, scores[next], b.index) : q;
@@ -431,7 +489,7 @@ export async function scanWeb(input: string | PreparedDoc, opts: ScanOptions): P
   }
 
   // Chế độ Kỹ: truy vấn từ khóa không ngoặc kép cho khối vẫn chưa tìm thấy gì
-  if (cfg.keywordQueries && opts.engines.google) {
+  if (cfg.keywordQueries && primaryEngine) {
     const kw: Query[] = [];
     for (const b of blocks) {
       if (blockFound.has(b.index) || !b.ranked.length) continue;
@@ -560,6 +618,8 @@ export function recomputeReport(report: ScanReport, ignored: ReadonlySet<number>
 
 export type { Block };
 
+export const ENGINE_LABEL: Record<Engine, string> = { google: 'Google', bing: 'Bing', brave: 'Brave Search' };
+
 /** Tìm cụm (chép từ câu) trong câu theo khóa âm tiết; trả về khoảng âm tiết nếu dài 6 đến 14 âm tiết. */
 export function locatePhrase(doc: PreparedDoc, sentence: number, phrase: string | null | undefined): [number, number] | null {
   if (!phrase) return null;
@@ -573,4 +633,14 @@ export function locatePhrase(doc: PreparedDoc, sentence: number, phrase: string 
     if (ok) return [a, a + pk.length];
   }
   return null;
+}
+
+/** Tóm tắt nguồn tìm kiếm đã dùng, ví dụ "12 lượt Google, 3 lượt Brave Search, quét theo câu". */
+export function searchSummary(s: Pick<ScanStats, 'google' | 'bing' | 'brave' | 'segment' | 'switchedToBrave'>): string {
+  const parts: string[] = [];
+  if (s.google || (!s.brave && !s.bing)) parts.push(`${s.google} lượt Google`);
+  if (s.brave) parts.push(`${s.brave} lượt Brave Search${s.switchedToBrave ? ' (dự phòng)' : ''}`);
+  if (s.bing) parts.push(`${s.bing} lượt Bing`);
+  if (s.segment) parts.push(s.segment === 'sentence' ? 'quét theo câu' : 'quét theo đoạn');
+  return parts.join(', ');
 }

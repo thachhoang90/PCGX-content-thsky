@@ -212,11 +212,57 @@ export function makeQuery(doc: PreparedDoc, sc: SentenceScore, block: number, us
   };
 }
 
+/** Quét theo phân đoạn: tìm từng câu, hoặc từng đoạn văn (câu đặc trưng nhất của đoạn). */
+export type SegmentUnit = 'sentence' | 'paragraph';
+
+/** Số âm tiết của một đoạn văn ứng với một truy vấn khi quét theo đoạn (đoạn dài có 2 đến 3 truy vấn). */
+export const PARAGRAPH_SYLLABLES_PER_QUERY = 60;
+export const PARAGRAPH_MAX_QUERIES = 3;
+
+/**
+ * Danh sách truy vấn khi bật quét theo phân đoạn, theo thứ tự xuất hiện trong văn bản.
+ * Theo câu: mọi câu đủ điều kiện (từ 8 âm tiết, không nằm trong ngoặc kép, không thuộc tài liệu tham khảo).
+ * Theo đoạn: mỗi đoạn văn lấy câu đặc trưng nhất, đoạn dài lấy thêm câu (mỗi 60 âm tiết một câu, tối đa 3).
+ * Câu đã được trang nguồn phủ sẽ tự bỏ qua lúc quét, nên bài chép nguyên một nguồn vẫn tốn ít lượt.
+ */
+export function segmentQueries(doc: PreparedDoc, scores: SentenceScore[], blocks: Block[], unit: SegmentUnit): Query[] {
+  const blockOf = (i: number) => {
+    const t = doc.sentences[i].t0;
+    const b = blocks.find((x) => x.t0 <= t && t < x.t1);
+    return b ? b.index : Math.max(0, blocks.length - 1);
+  };
+  let picked: number[];
+  if (unit === 'sentence') picked = scores.filter((s) => s.eligible).map((s) => s.index);
+  else {
+    const byPara = new Map<number, number[]>();
+    doc.sentences.forEach((s, i) => {
+      const l = byPara.get(s.para);
+      if (l) l.push(i);
+      else byPara.set(s.para, [i]);
+    });
+    picked = [];
+    for (const list of byPara.values()) {
+      const syl = list.reduce((a, i) => a + doc.sentences[i].t1 - doc.sentences[i].t0, 0);
+      const n = Math.min(PARAGRAPH_MAX_QUERIES, Math.max(1, Math.ceil(syl / PARAGRAPH_SYLLABLES_PER_QUERY)));
+      const ranked = list.filter((i) => scores[i].eligible).sort((a, b) => scores[b].score - scores[a].score);
+      picked.push(...ranked.slice(0, n));
+    }
+    picked.sort((a, b) => a - b);
+  }
+  return picked.map((i) => makeQuery(doc, scores[i], blockOf(i)));
+}
+
 /** Ước tính số lượt tìm cho một chế độ, hiện trước khi bấm quét. */
-export function estimateQueries(doc: PreparedDoc, mode: ScanMode, bingFallback = true) {
+export function estimateQueries(doc: PreparedDoc, mode: ScanMode, bingFallback = true, segment?: SegmentUnit | null) {
   const cfg = MODES[mode];
   const scores = scoreSentences(doc);
   const blocks = buildBlocks(doc, scores, cfg.blockSize);
+  if (segment) {
+    const n = segmentQueries(doc, scores, blocks, segment).length;
+    // Bài chép một nguồn: phần lớn câu được bỏ qua sau khi tải trang nguồn, nên số thật thường thấp hơn nhiều
+    const google = { min: Math.min(n, Math.max(1, Math.ceil(n / 8))), max: n + (cfg.keywordQueries ? blocks.filter((b) => b.ranked.length).length : 0) };
+    return { blocks: blocks.length, google, bing: bingFallback ? { min: 0, max: n } : { min: 0, max: 0 } };
+  }
   const primary = blocks.filter((b) => b.ranked.length).length;
   const extra = blocks.reduce((a, b) => a + Math.min(cfg.extraPerBlock, Math.max(0, b.ranked.length - 1)), 0);
   // Lượt 2 thường chỉ chạy cho khoảng một nửa số khối

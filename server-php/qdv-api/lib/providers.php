@@ -1,5 +1,5 @@
 <?php
-/** Dịch vụ tìm kiếm: Google qua Serper, Bing qua DataForSEO, và bộ giả lập. */
+/** Dịch vụ tìm kiếm: Google qua Serper, Bing qua DataForSEO, Brave Search (dự phòng), và bộ giả lập. */
 
 function provider_status(): array
 {
@@ -9,6 +9,7 @@ function provider_status(): array
         'mock' => $mock,
         'google' => $mock || !empty($c['serper_key']),
         'bing' => $mock || (!empty($c['dataforseo_login']) && !empty($c['dataforseo_password'])),
+        'brave' => $mock || !empty($c['brave_key']),
     ];
 }
 
@@ -29,6 +30,10 @@ function provider_search_many(string $engine, array $queries): array
                 'snippet' => "... $phrase ...",
             ]]];
         }, $queries);
+    }
+    if ($engine === 'brave') {
+        if (empty($c['brave_key'])) return array_fill(0, count($queries), ['ok' => false, 'status' => 503, 'message' => 'Chưa cấu hình khóa Brave Search']);
+        return brave_search_many($c['brave_key'], $queries);
     }
     if ($engine === 'google') {
         if (empty($c['serper_key'])) return array_fill(0, count($queries), ['ok' => false, 'status' => 503, 'message' => 'Chưa cấu hình khóa Serper']);
@@ -90,6 +95,70 @@ function parse_dataforseo(array $r): array
     foreach (($task['result'][0]['items'] ?? []) as $i) {
         if (($i['type'] ?? '') !== 'organic' || empty($i['url'])) continue;
         $hits[] = ['url' => $i['url'], 'title' => $i['title'] ?? '', 'snippet' => $i['description'] ?? ''];
+    }
+    return ['ok' => true, 'hits' => $hits];
+}
+
+/** Địa chỉ tìm kiếm của Brave: tiếng Việt, mọi quốc gia (danh sách quốc gia của Brave chưa thấy VN). */
+function brave_url(string $q, bool $lang): string
+{
+    $p = ['q' => $q, 'count' => 10, 'country' => 'ALL', 'safesearch' => 'off', 'spellcheck' => 0];
+    if ($lang) $p['search_lang'] = 'vi';
+    return 'https://api.search.brave.com/res/v1/web/search?' . http_build_query($p, '', '&', PHP_QUERY_RFC3986);
+}
+
+/**
+ * Brave Search API: GET /res/v1/web/search, khóa ở tiêu đề X-Subscription-Token.
+ * Gửi 2 truy vấn một lúc để không vượt giới hạn tốc độ; 422 (không nhận search_lang) thì gửi lại không có tham số này;
+ * 429 thì chờ rồi thử lại một lần.
+ */
+function brave_search_many(string $key, array $queries): array
+{
+    $out = [];
+    foreach (array_chunk($queries, 2, true) as $chunk) {
+        $mk = function ($q, $lang) use ($key) {
+            return [
+                'url' => brave_url($q, $lang),
+                'method' => 'GET',
+                'headers' => ['Accept: application/json', 'X-Subscription-Token: ' . $key],
+            ];
+        };
+        $res = http_many(array_map(function ($q) use ($mk) { return $mk($q, true); }, $chunk));
+        foreach ($res as $i => $r) {
+            if ($r['status'] === 422) $r = http_one($mk($chunk[$i], false));
+            if ($r['status'] === 429) {
+                usleep(1200000);
+                $r = http_one($mk($chunk[$i], true));
+            }
+            $out[$i] = parse_brave($r);
+        }
+    }
+    ksort($out);
+    return array_values($out);
+}
+
+function brave_text(string $s): string
+{
+    return html_entity_decode(strip_tags($s), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+function parse_brave(array $r): array
+{
+    if ($r['status'] < 200 || $r['status'] >= 300) {
+        $d = json_decode($r['body'] ?? '', true);
+        $code = $d['error']['code'] ?? '';
+        $extra = $code === 'QUOTA_LIMITED' ? ' (hết lượt hoặc hết tín dụng tháng này)' : ($code === 'SUBSCRIPTION_TOKEN_INVALID' ? ' (khóa không đúng)' : '');
+        if ($extra === '') return provider_fail($r, 'Brave Search');
+        return ['ok' => false, 'status' => 503, 'message' => "Brave Search trả lỗi {$r['status']}$extra"];
+    }
+    $d = json_decode($r['body'], true);
+    $hits = [];
+    foreach (($d['web']['results'] ?? []) as $o) {
+        if (empty($o['url']) || !preg_match('#^https?://#i', $o['url'])) continue;
+        $sn = [(string) ($o['description'] ?? '')];
+        foreach (array_slice($o['extra_snippets'] ?? [], 0, 3) as $x) $sn[] = (string) $x;
+        $hits[] = ['url' => $o['url'], 'title' => brave_text((string) ($o['title'] ?? '')), 'snippet' => brave_text(implode(' … ', array_filter($sn)))];
+        if (count($hits) >= 10) break;
     }
     return ['ok' => true, 'hits' => $hits];
 }

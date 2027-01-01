@@ -19,6 +19,13 @@ Không đổi: tên tệp chương trình "Quet Dao Van" (đổi sẽ làm bản
 - Cài đặt: thư mục lưu mặc định cho tệp xuất (chung hoặc theo loại tệp), hỏi mỗi lần, chia theo tháng, mở thư mục sau khi lưu. Bản web giải thích cách trình duyệt lưu.
 - Cài đặt: dọn dung lượng (bộ nhớ đệm, tệp tạm, bộ cài cập nhật, báo cáo sự cố, mô hình AI, bộ nhớ đệm tìm kiếm), xóa lịch sử quét theo mốc thời gian, tự dọn khi mở app.
 
+## Bản 1.0.6 (đã làm)
+
+- Quét theo phân đoạn: công tắc ở màn Quét mới, chọn theo câu hoặc theo đoạn. Báo cáo có danh sách cụm đã tìm.
+- Nguồn tìm dự phòng Brave Search API: tự chuyển khi Serper chưa có khóa, hết lượt hoặc lỗi; không có Serper thì dùng Brave làm nguồn chính. Có ở chế độ khóa riêng và máy chủ PHP (chưa có ở bản Cloudflare).
+- Proxy cho mạng cơ quan ở bản Windows (mục 11 của Đợt 2, phần tự nhập proxy và kiểm tra kết nối). Không xoay vòng proxy để né captcha.
+- Dùng thử và màn quét báo rõ khi chưa có nguồn tìm kiếm thật, thay vì ra 0% im lặng.
+
 ## Đợt 2: nhiều tệp, proxy, quản trị, theo dõi sao chép
 
 8. Hàng đợi quét chạy nền, Windows báo khi xong.

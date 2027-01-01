@@ -11,6 +11,7 @@ import { autoUpdater } from 'electron-updater';
 import { loadPrefs, openDir, pickDir, prefsView, setPrefs, writeExport } from './exportPrefs';
 import { autoClean, cleanBeforeReady, mainStorageClean, mainStorageInfo, updater } from './storage';
 import { registerLicenseIpc } from './licenseIpc';
+import { loadProxy, netRequest, proxyCredentials, proxyView, setProxy, testProxies } from './proxy';
 
 const DIST = path.join(__dirname, '..', 'dist');
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -47,53 +48,27 @@ async function fetchUrl(_e: unknown, url: string) {
     return { ok: false, status: 0, contentType: '', finalUrl: url, error: 'bad_url' };
   }
   if (!['http:', 'https:'].includes(u.protocol) || blockedHost(u.hostname)) return { ok: false, status: 0, contentType: '', finalUrl: url, error: 'blocked' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const res = await net.fetch(u.toString(), {
-      signal: ctrl.signal,
+    // Đi qua proxy đã đặt ở Cài đặt (nếu có); kiểm từng địa chỉ chuyển hướng để không tải trang trong mạng nội bộ
+    const res = await netRequest(u.toString(), {
+      timeoutMs: TIMEOUT_MS,
+      maxBytes: MAX_BYTES,
+      allowUrl: (x) => !blockedHost(x.hostname),
       headers: {
         Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.5',
         'Accept-Language': 'vi,en;q=0.5',
       },
     });
-    const finalUrl = res.url || u.toString();
-    try {
-      if (blockedHost(new URL(finalUrl).hostname)) return { ok: false, status: 0, contentType: '', finalUrl, error: 'blocked' };
-    } catch {
-      /* bỏ qua */
-    }
-    const contentType = res.headers.get('content-type') || '';
-    if (!res.ok || !res.body) return { ok: false, status: res.status, contentType, finalUrl };
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_BYTES) {
-        await reader.cancel();
-        return { ok: false, status: 413, contentType, finalUrl, error: 'too_large' };
-      }
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) {
-      bytes.set(c, off);
-      off += c.byteLength;
-    }
-    return { ok: true, status: res.status, contentType, finalUrl, bytes };
+    if (res.tooLarge) return { ok: false, status: 413, contentType: res.contentType, finalUrl: res.finalUrl, error: 'too_large' };
+    if (res.status < 200 || res.status >= 300) return { ok: false, status: res.status, contentType: res.contentType, finalUrl: res.finalUrl };
+    return { ok: true, status: res.status, contentType: res.contentType, finalUrl: res.finalUrl, bytes: new Uint8Array(res.body) };
   } catch (err) {
     return { ok: false, status: 0, contentType: '', finalUrl: url, error: String((err as Error)?.message || err) };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 /**
- * Gọi API dịch vụ (Serper, DataForSEO, KingOfAPI) từ tiến trình chính cho chế độ dùng khóa riêng,
+ * Gọi API dịch vụ (Serper, DataForSEO, Brave, KingOfAPI) từ tiến trình chính cho chế độ dùng khóa riêng,
  * vì tiến trình chính không bị chặn CORS. Chỉ nhận https tới tên miền công cộng.
  */
 async function apiCall(_e: unknown, req: { url: string; method?: string; headers?: Record<string, string>; body?: string }) {
@@ -104,21 +79,18 @@ async function apiCall(_e: unknown, req: { url: string; method?: string; headers
     return { status: 0, body: '', error: 'bad_url' };
   }
   if (u.protocol !== 'https:' || blockedHost(u.hostname)) return { status: 0, body: '', error: 'blocked' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 90_000);
   try {
-    const res = await net.fetch(u.toString(), {
+    const res = await netRequest(u.toString(), {
       method: req.method === 'GET' ? 'GET' : 'POST',
       headers: req.headers || {},
       body: req.method === 'GET' ? undefined : String(req.body ?? ''),
-      signal: ctrl.signal,
+      timeoutMs: 90_000,
+      maxBytes: 4_000_000,
+      allowUrl: (x) => x.protocol === 'https:' && !blockedHost(x.hostname),
     });
-    const body = await res.text();
-    return { status: res.status, body: body.length > 4_000_000 ? '' : body };
+    return { status: res.status, body: res.tooLarge ? '' : res.body.toString('utf8') };
   } catch (err) {
     return { status: 0, body: '', error: String((err as Error)?.message || err) };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -173,7 +145,23 @@ function createWindow() {
 
 cleanBeforeReady();
 
+/** Chỉ nhận lệnh đổi proxy từ giao diện của chính ứng dụng. */
+function trustedSender(e: Electron.IpcMainInvokeEvent): boolean {
+  const url = e.senderFrame?.url || '';
+  const dev = process.env.QDV_DEV_URL;
+  return url.startsWith('app://local/') || (!!dev && url.startsWith(dev));
+}
+
+// Proxy đòi đăng nhập khi giao diện tải tệp (ví dụ mô hình AI): trả tên và mật khẩu đã nhập ở Cài đặt, chỉ cho đúng proxy đó
+app.on('login', (event, _wc, _details, authInfo, callback) => {
+  const c = proxyCredentials(authInfo);
+  if (!c) return;
+  event.preventDefault();
+  callback(c.user, c.pass);
+});
+
 app.whenReady().then(async () => {
+  await loadProxy();
   protocol.handle('app', async (req) => {
     const { pathname } = new URL(req.url);
     const rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
@@ -199,6 +187,9 @@ app.whenReady().then(async () => {
   ipcMain.handle('qdv:export-open-dir', (_e, kind: string) => openDir(String(kind)));
   ipcMain.handle('qdv:storage-info', () => mainStorageInfo());
   ipcMain.handle('qdv:storage-clean', (_e, items: unknown) => mainStorageClean(items));
+  ipcMain.handle('qdv:proxy-get', (e) => (trustedSender(e) ? proxyView() : null));
+  ipcMain.handle('qdv:proxy-set', (e, patch) => (trustedSender(e) ? setProxy(patch && typeof patch === 'object' ? patch : {}) : null));
+  ipcMain.handle('qdv:proxy-test', (e, lines: unknown) => (trustedSender(e) ? testProxies(Array.isArray(lines) ? lines.map(String) : undefined) : []));
   registerLicenseIpc();
   const win = createWindow();
   await autoClean((await loadPrefs()).autoClean).catch(() => undefined);
